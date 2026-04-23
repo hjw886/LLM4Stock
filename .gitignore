@@ -5,72 +5,71 @@ __pycache__/
 *.so
 *.egg-info/
 *.egg
-dist/
-build/
 .eggs/
+build/
+dist/
+.pytest_cache/
+.coverage
+htmlcov/
 
-# 虚拟环境
-venv/
+# Virtual environments
 .venv/
+venv/
 env/
 ENV/
 
-# IDE
+# IDE / editors
 .idea/
 .vscode/
 *.swp
 *.swo
 *~
 
-# 环境变量与密钥（防止泄露API密钥）
+# Local env and secrets
 .env
 .env.*
 *.env
 
-# 日志
+# Logs and runtime state
 *.log
-logs/
+*.err.log
+*.out.log
+*.pid
+server.pid
 
-# 操作系统文件
+# Temporary files
+*.tmp
+*.temp
+tmp_ths/
+
+# OS files
 .DS_Store
 Thumbs.db
 desktop.ini
 
-# 临时文件和缓存
-tmp_ths/
-*.pid
-server.pid
-
-# 压缩包
+# Archives and local tunnel tools
 *.zip
-
-# 二进制/可执行文件
 *.exe
 ngrok*
 
-# 备份文件
+# Recovery / backup artifacts
 *_backup*/
 *_corrupted*/
 *.bak
+app_source_corrupted_*.py
+app_recovered.py
 
-# 数据集（可能较大）
+# Large local data and model artifacts
 dataset/*.csv
 dataset/*.xlsx
 dataset/*.json
 dataset/*.db
 dataset/*.sqlite
-
-# 模型文件（通常较大）
 model/*.pkl
 model/*.h5
 model/*.pt
 model/*.onnx
 model/*.bin
 
-# 运行时临时文件
-*.tmp
-*.temp
-
-# 备份源码（已损坏/旧版）
-app_source_corrupted_*.py
-app_recovered.py
+# The current launcher depends on this committed runtime artifact
+!app_runtime.pyc

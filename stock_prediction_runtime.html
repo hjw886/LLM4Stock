@@ -150,6 +150,7 @@
 
         .glm-chat-bubble.assistant {
             justify-self: start;
+            max-width: 100%;
         }
 
         .glm-chat-role {
@@ -728,7 +729,7 @@
         <div class="section-body panel-stack">
             <div id="glmStatus" class="status-note">先完成一次股票预测，随后就可以结合预测结果向 GLM-4.7-Flash 追问策略、仓位和风控。</div>
 
-            <div class="split-grid prediction-ai-grid">
+            <div class="panel-stack prediction-ai-grid">
                 <div class="panel-stack">
                     <div class="glm-toolbar">
                         <div class="control-label">对话记录</div>
@@ -756,50 +757,7 @@
                     <div class="control-actions">
                         <button type="button" class="btn-primary" id="glmSendBtn">发送给 GLM-4.7-Flash</button>
                     </div>
-                </div>
-
-                <div class="panel-stack">
-                    <div class="insight-grid" id="glmStrategyMeta">
-                        <div class="insight-card">
-                            <h4>市场判断</h4>
-                            <strong>等待生成</strong>
-                            <p>GLM-4.7-Flash 会结合当前预测区间和指标位置，先给出整体看法。</p>
-                        </div>
-                        <div class="insight-card">
-                            <h4>执行重点</h4>
-                            <strong>等待生成</strong>
-                            <p>这里会突出当前最值得优先观察的一项执行重点。</p>
-                        </div>
-                        <div class="insight-card">
-                            <h4>风险级别</h4>
-                            <strong>等待生成</strong>
-                            <p>策略输出后会同步给出整体风险级别和风控提醒。</p>
-                        </div>
-                    </div>
-
-                    <div class="strategy-board" id="glmStrategyTable">
-                        <div id="glmStrategyOverview" class="strategy-blueprint">
-                            <article class="strategy-empty">
-                                AI 原始结果里的总述、市场判断、执行重点和风险等级，会在这里先整理成总览。
-                            </article>
-                        </div>
-
-                        <div id="glmStrategyTableBody" class="strategy-card-grid">
-                            <article class="strategy-empty">完成一次预测并发起提问后，这里会按 AI 原始结果生成策略执行卡。</article>
-                        </div>
-                    </div>
-
-                    <div id="glmStrategyNote" class="status-note warn">策略区会优先按 AI 原始结果重组为可读卡片，便于先比场景，再看执行细节。</div>
                     <div class="glm-followups" id="glmFollowups"></div>
-                    <div class="panel-stack">
-                        <div class="glm-toolbar">
-                            <div class="control-label">AI 原始结果</div>
-                            <div id="glmRawMeta" class="control-helper">完成一次提问后，这里会显示 AI 原始输出的结构化视图和格式化内容。</div>
-                        </div>
-                        <div id="glmRawOutput" class="glm-raw-shell">
-                            <article class="strategy-empty">完成一次提问后，这里会显示 AI 原始输出的结构化视图和格式化内容。</article>
-                        </div>
-                    </div>
                 </div>
             </div>
         </div>
@@ -1194,32 +1152,6 @@
                     .replace(/'/g, "&#39;");
             }
 
-            function formatMultiline(value, fallback = "-") {
-                const text = String(value || "").trim();
-                if (!text) return escapeHtml(fallback);
-                return escapeHtml(text).replace(/\n+/g, "<br>");
-            }
-
-            function formatStrategyRichText(value, fallback = "-") {
-                const text = String(value || "").trim();
-                if (!text) return escapeHtml(fallback);
-
-                const tokenPattern = /(MA\d+|MACD|RSI|KDJ|DIF|DEA|金叉|死叉|止损|止盈|超卖|超买|底仓|加仓|减仓|企稳|跌破|突破|\d+(?:\.\d+)?(?:\s*[-~至到]\s*\d+(?:\.\d+)?)?%?)/g;
-                let html = "";
-                let lastIndex = 0;
-
-                for (const match of text.matchAll(tokenPattern)) {
-                    const valueText = match[0];
-                    const index = match.index ?? 0;
-                    html += escapeHtml(text.slice(lastIndex, index));
-                    html += `<span class="${/\d/.test(valueText) ? "strategy-inline-price" : "strategy-inline-mark"}">${escapeHtml(valueText)}</span>`;
-                    lastIndex = index + valueText.length;
-                }
-
-                html += escapeHtml(text.slice(lastIndex));
-                return html.replace(/\n+/g, "<br>");
-            }
-
             function stripJsonFence(text) {
                 return String(text || "")
                     .trim()
@@ -1300,6 +1232,48 @@
                     .map(item => String(item || "").trim())
                     .filter(Boolean)
                     .slice(0, 4);
+            }
+
+            function buildGlmAssistantMessage(response = null) {
+                if (!response) {
+                    return "GLM-4.7-Flash 已返回策略建议。";
+                }
+
+                const rawPayload = getGlmRawPayload(response);
+                const rows = getGlmDisplayRows(response, rawPayload);
+                const marketView = pickGlmField(rawPayload?.market_view, rawPayload?.view || response.market_view || "未标注");
+                const executionFocus = pickGlmField(rawPayload?.execution_focus, rawPayload?.focus || response.execution_focus || "未标注");
+                const overallRisk = pickGlmField(rawPayload?.risk_level, rawPayload?.overall_risk || response.risk_level || "中");
+                const overallReply = pickGlmField(rawPayload?.reply, rawPayload?.analysis || rawPayload?.message || response.reply || "");
+                const disclaimer = pickGlmField(rawPayload?.disclaimer, response.disclaimer || "");
+
+                const sections = [
+                    `市场判断\n${marketView}`,
+                    `整体看法\n${overallReply || "本次未返回完整总结。"}`,
+                    `执行重点\n${executionFocus}`,
+                    `风险级别\n${overallRisk}`
+                ];
+
+                if (rows.length) {
+                    sections.push(
+                        "策略建议\n" + rows.map((item, index) => [
+                            `${index + 1}. ${item.strategy_name || `策略 ${index + 1}`}`,
+                            `适用行情：${item.market_condition || "-"}`,
+                            `入场规则：${item.entry_rule || "-"}`,
+                            `仓位规则：${item.position_rule || "-"}`,
+                            `止盈止损：${item.exit_rule || "-"}`,
+                            `持有周期：${item.holding_period || "-"}`,
+                            `风险/置信度：${getRiskLabel(item.risk_level)} / ${item.confidence ?? 60}`,
+                            item.rationale ? `策略理由：${item.rationale}` : ""
+                        ].filter(Boolean).join("\n")).join("\n\n")
+                    );
+                }
+
+                if (disclaimer) {
+                    sections.push(`风险提示\n${disclaimer}`);
+                }
+
+                return sections.join("\n\n");
             }
 
             function getRiskKeyword(riskLevel) {
@@ -1391,252 +1365,17 @@
                 log.scrollTop = log.scrollHeight;
             }
 
-            function renderGlmRaw(response = null) {
-                const rawNode = document.getElementById("glmRawOutput");
-                const metaNode = document.getElementById("glmRawMeta");
-                if (!rawNode || !metaNode) return;
-
-                if (!response) {
-                    metaNode.textContent = "完成一次提问后，这里会显示 AI 原始输出的结构化视图和格式化内容。";
-                    rawNode.innerHTML = `
-                        <article class="strategy-empty">
-                            完成一次提问后，这里会先显示原始结果摘要，再附上格式化后的 JSON 或原始文本，方便直接核对模型原话。
-                        </article>
-                    `;
-                    return;
-                }
-
-                const rawText = stripJsonFence(response.raw_content || "");
-                const rawPayload = getGlmRawPayload(response);
-                const rawFollowups = getGlmFollowups(response, rawPayload);
-                const prettyContent = rawPayload
-                    ? JSON.stringify(rawPayload, null, 2)
-                    : (rawText || String(response.reply || "本次没有拿到可展示的原始输出。"));
-                const rawReply = pickGlmField(rawPayload?.reply, rawPayload?.analysis || rawPayload?.message || response.reply || "未返回结论");
-                const rawView = pickGlmField(rawPayload?.market_view, rawPayload?.view || response.market_view || "未标注");
-                const rawFocus = pickGlmField(rawPayload?.execution_focus, rawPayload?.focus || response.execution_focus || "未标注");
-                const rawRisk = pickGlmField(rawPayload?.risk_level, rawPayload?.overall_risk || response.risk_level || "中");
-                const rawDisclaimer = pickGlmField(rawPayload?.disclaimer, response.disclaimer || "");
-
-                metaNode.textContent = String(response.raw_mode || "").includes("fallback")
-                    ? "当前页面优先按 AI 原始结果重组展示；若原始结构不完整，系统可能补充了兜底字段。"
-                    : rawPayload
-                        ? "当前页面已按 AI 原始 JSON 重新整理，下面保留格式化后的原文方便核对。"
-                        : "本次没有拿到可解析的原始 JSON，下面按原始文本重新整理并保留原文。";
-
-                rawNode.innerHTML = `
-                    <div class="glm-raw-summary">
-                        <article class="glm-raw-card">
-                            <h5>原始结论</h5>
-                            <strong>${escapeHtml(rawView || "待补充")}</strong>
-                            <p>${formatMultiline(rawReply, "本次未返回明确结论。")}</p>
-                        </article>
-                        <article class="glm-raw-card">
-                            <h5>执行重点</h5>
-                            <strong>${escapeHtml(rawFocus || "待补充")}</strong>
-                            <p>这里展示的是 AI 原始输出里的重点句，适合和下方策略卡片一起对照。</p>
-                        </article>
-                        <article class="glm-raw-card">
-                            <h5>风险等级</h5>
-                            <strong>${escapeHtml(rawRisk || "中")}</strong>
-                            <p>${formatMultiline(rawDisclaimer, "如果你更关心风险控制，可以优先看止损规则和持有周期。")}</p>
-                        </article>
-                    </div>
-                    ${rawFollowups.length ? `
-                        <div class="glm-followups">
-                            ${rawFollowups.map(item => `<button type="button" class="followup-chip" data-followup="${escapeHtml(item)}">${escapeHtml(item)}</button>`).join("")}
-                        </div>
-                    ` : ""}
-                    <div class="glm-raw-meta-row">
-                        <span class="glm-raw-tag">${escapeHtml(response.model || "AI")}</span>
-                        <span class="glm-raw-tag">${escapeHtml(response.raw_mode || "structured")}</span>
-                        <span class="glm-raw-tag">${rawPayload ? "JSON 已解析" : "原始文本"}</span>
-                    </div>
-                    <pre class="glm-raw-code">${escapeHtml(prettyContent)}</pre>
-                `;
-
-                rawNode.querySelectorAll(".followup-chip").forEach(button => {
-                    button.addEventListener("click", () => {
-                        glmPrompt.value = button.dataset.followup || "";
-                        glmPrompt.focus();
-                    });
-                });
-            }
-
             function renderGlmStrategy(response = null) {
-                const meta = document.getElementById("glmStrategyMeta");
-                const overview = document.getElementById("glmStrategyOverview");
-                const tableBody = document.getElementById("glmStrategyTableBody");
-                const note = document.getElementById("glmStrategyNote");
                 const followups = document.getElementById("glmFollowups");
+                if (!followups) return;
 
                 if (!response) {
-                    renderGlmRaw(null);
-                    overview.innerHTML = `
-                        <article class="strategy-empty">
-                            AI 原始结果里的总述、市场判断、执行重点和风险等级，会在这里先整理成总览。
-                        </article>
-                    `;
-                    meta.innerHTML = `
-                        <div class="insight-card">
-                            <h4>市场判断</h4>
-                            <strong>等待生成</strong>
-                            <p>GLM-4.7-Flash 会结合当前预测区间和指标位置，先给出整体看法。</p>
-                        </div>
-                        <div class="insight-card">
-                            <h4>执行重点</h4>
-                            <strong>等待生成</strong>
-                            <p>这里会突出当前最值得优先观察的一项执行重点。</p>
-                        </div>
-                        <div class="insight-card">
-                            <h4>风险级别</h4>
-                            <strong>等待生成</strong>
-                            <p>策略输出后会同步给出整体风险级别和风控提醒。</p>
-                        </div>
-                    `;
-                    tableBody.innerHTML = `
-                        <article class="strategy-empty">
-                            完成一次预测并发起提问后，这里会按 AI 原始结果生成策略执行卡。
-                        </article>
-                    `;
-                    note.className = "status-note warn";
-                    note.textContent = "策略区会严格按 AI 原始结果的字段重组，先看总述，再看每条策略的执行路径。";
                     followups.innerHTML = "";
                     return;
                 }
 
                 const rawPayload = getGlmRawPayload(response);
-                const rows = getGlmDisplayRows(response, rawPayload);
-                const marketView = pickGlmField(rawPayload?.market_view, rawPayload?.view || response.market_view || "已生成");
-                const executionFocus = pickGlmField(rawPayload?.execution_focus, rawPayload?.focus || response.execution_focus || "结合入场与风控执行");
-                const overallRisk = pickGlmField(rawPayload?.risk_level, rawPayload?.overall_risk || response.risk_level || "中");
-                const overallReply = pickGlmField(rawPayload?.reply, rawPayload?.analysis || rawPayload?.message || response.reply || "GLM-4.7-Flash 已返回对当前走势的结构化看法。");
                 const followupItems = getGlmFollowups(response, rawPayload);
-                const riskClass = getRiskKeyword(overallRisk);
-                const confidenceValues = rows
-                    .map(item => Number(item.confidence))
-                    .filter(value => Number.isFinite(value));
-                const averageConfidence = confidenceValues.length
-                    ? Math.round(confidenceValues.reduce((sum, value) => sum + value, 0) / confidenceValues.length)
-                    : null;
-                renderGlmRaw(response);
-
-                overview.innerHTML = `
-                    <section class="strategy-hero">
-                        <div class="strategy-hero-main">
-                            <span class="strategy-hero-kicker">AI 原始总述</span>
-                            <h4 class="strategy-hero-title">${escapeHtml(marketView || "已生成")}</h4>
-                            <p class="strategy-hero-copy">${formatStrategyRichText(overallReply, "本次未返回完整总述。")}</p>
-                        </div>
-                        <div class="strategy-signal-strip">
-                            <article class="strategy-signal-card">
-                                <div class="strategy-signal-label">执行重点</div>
-                                <div class="strategy-signal-value">${escapeHtml(executionFocus || "待补充")}</div>
-                                <div class="strategy-signal-copy">这里直接对应原始结果里的 execution_focus，适合先看触发信号和确认条件。</div>
-                            </article>
-                            <article class="strategy-signal-card">
-                                <div class="strategy-signal-label">整体风险</div>
-                                <div class="strategy-signal-value">${escapeHtml(getRiskLabel(overallRisk))}</div>
-                                <div class="strategy-signal-copy">这里直接对应原始结果里的 risk_level，用于先做仓位和节奏判断。</div>
-                            </article>
-                            <article class="strategy-signal-card">
-                                <div class="strategy-signal-label">策略数量</div>
-                                <div class="strategy-signal-value">${rows.length} 条</div>
-                                <div class="strategy-signal-copy">每条策略卡都按 AI 原始 strategy_table 的字段拆成执行路径，而不是压成一张长表。</div>
-                            </article>
-                            <article class="strategy-signal-card">
-                                <div class="strategy-signal-label">平均置信度</div>
-                                <div class="strategy-signal-value">${averageConfidence === null ? "--" : averageConfidence + " / 100"}</div>
-                                <div class="strategy-signal-copy">如果不同策略的置信度差异很大，可以优先保留高置信度方案。</div>
-                            </article>
-                        </div>
-                    </section>
-                `;
-
-                meta.innerHTML = `
-                    <div class="insight-card">
-                        <h4>市场判断</h4>
-                        <strong>${escapeHtml(marketView || "已生成")}</strong>
-                        <p>${escapeHtml(overallReply)}</p>
-                    </div>
-                    <div class="insight-card">
-                        <h4>执行重点</h4>
-                        <strong>${escapeHtml(executionFocus || "结合入场与风控执行")}</strong>
-                        <p>优先把这一点和下方策略表一起看，可以更快筛掉不适合当前节奏的方案。</p>
-                    </div>
-                    <div class="insight-card">
-                        <h4>风险级别</h4>
-                        <strong>${escapeHtml(overallRisk || "中")}</strong>
-                        <p>本次共生成 ${rows.length} 条策略，适合先比较风险等级，再选择执行路径。</p>
-                    </div>
-                `;
-
-                if (!rows.length) {
-                    tableBody.innerHTML = `
-                        <article class="strategy-empty">
-                            GLM-4.7-Flash 已经返回内容，但没有给出可直接渲染的策略列表。你可以继续追问“请按策略名称、适用行情、入场、仓位、止损重新输出”。
-                        </article>
-                    `;
-                } else {
-                    tableBody.innerHTML = rows.map((item, index) => `
-                        <article class="strategy-card">
-                            <div class="strategy-card-head">
-                                <div class="strategy-card-title">
-                                    <span class="strategy-card-index">策略 ${String(index + 1).padStart(2, "0")}</span>
-                                    <h4>${escapeHtml(item.strategy_name || ("策略 " + (index + 1)))}</h4>
-                                    <div class="strategy-card-subtitle">${formatStrategyRichText(item.rationale || item.market_condition, "策略说明待补充")}</div>
-                                </div>
-                                <div class="strategy-badges">
-                                    <span class="risk-pill ${getRiskKeyword(item.risk_level)}">${escapeHtml(getRiskLabel(item.risk_level))}风险</span>
-                                    <span class="confidence-pill">${escapeHtml(item.confidence ?? 60)} / 100</span>
-                                </div>
-                            </div>
-
-                            <div class="strategy-card-summary">
-                                <div class="strategy-segment-label">适用行情</div>
-                                <div class="strategy-segment-value">${formatStrategyRichText(item.market_condition, "未给出")}</div>
-                            </div>
-
-                            <div class="strategy-step-list">
-                                <article class="strategy-step">
-                                    <div class="strategy-step-index">01</div>
-                                    <div>
-                                        <div class="strategy-step-label">入场规则</div>
-                                        <div class="strategy-step-copy">${formatStrategyRichText(item.entry_rule, "未给出")}</div>
-                                    </div>
-                                </article>
-                                <article class="strategy-step">
-                                    <div class="strategy-step-index">02</div>
-                                    <div>
-                                        <div class="strategy-step-label">仓位规则</div>
-                                        <div class="strategy-step-copy">${formatStrategyRichText(item.position_rule, "未给出")}</div>
-                                    </div>
-                                </article>
-                                <article class="strategy-step">
-                                    <div class="strategy-step-index">03</div>
-                                    <div>
-                                        <div class="strategy-step-label">止盈止损</div>
-                                        <div class="strategy-step-copy">${formatStrategyRichText(item.exit_rule, "未给出")}</div>
-                                    </div>
-                                </article>
-                            </div>
-
-                            <div class="strategy-card-gridline">
-                                <section class="strategy-segment">
-                                    <div class="strategy-segment-label">持有周期</div>
-                                    <div class="strategy-segment-value">${formatStrategyRichText(item.holding_period, "未给出")}</div>
-                                </section>
-                                <section class="strategy-segment">
-                                    <div class="strategy-segment-label">策略理由</div>
-                                    <div class="strategy-segment-value">${formatStrategyRichText(item.rationale, "原始结果未单独说明策略理由。")}</div>
-                                </section>
-                            </div>
-                        </article>
-                    `).join("");
-                }
-
-                note.className = `status-note ${riskClass === "high" ? "warn" : riskClass === "low" ? "positive" : ""}`.trim();
-                note.textContent = pickGlmField(rawPayload?.disclaimer, response.disclaimer || "以上内容仅用于辅助分析，不构成投资建议。");
 
                 followups.innerHTML = followupItems.map(item => `
                     <button type="button" class="followup-chip" data-followup="${escapeHtml(item)}">${escapeHtml(item)}</button>
@@ -2103,7 +1842,10 @@
                         method: "POST",
                         headers: { "Content-Type": "application/json" },
                         body: JSON.stringify({
-                            messages: state.glmMessages,
+                            messages: state.glmMessages.map(message => ({
+                                role: message.role,
+                                content: message.apiContent || message.content
+                            })),
                             prediction_context: predictionContext
                         })
                     });
@@ -2112,8 +1854,12 @@
                         throw new Error(payload.error || "GLM-4.7-Flash 调用失败");
                     }
 
-                    const assistantReply = payload.data?.reply || "GLM-4.7-Flash 已返回策略建议。";
-                    state.glmMessages.push({ role: "assistant", content: assistantReply });
+                    const assistantReply = buildGlmAssistantMessage(payload.data || null);
+                    state.glmMessages.push({
+                        role: "assistant",
+                        content: assistantReply,
+                        apiContent: payload.data?.reply || assistantReply
+                    });
                     state.glmLastResponse = payload.data || null;
                     renderGlmStrategy(state.glmLastResponse);
                     setGlmStatus(
