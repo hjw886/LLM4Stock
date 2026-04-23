@@ -1,0 +1,2248 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>趋势预测 - 量化投资驾驶舱</title>
+    <link rel="preconnect" href="https://cdn.bootcdn.net" crossorigin>
+    <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+    <style>
+        html,
+        body {
+            margin: 0;
+            min-height: 100%;
+            background: #08111f;
+            color: #eef4ff;
+        }
+    </style>
+    <script>
+        window.dashboardEChartsReady = new Promise((resolve, reject) => {
+            const sources = [
+                "https://cdn.bootcdn.net/ajax/libs/echarts/5.4.3/echarts.min.js",
+                "https://cdn.jsdelivr.net/npm/echarts@5.4.3/dist/echarts.min.js"
+            ];
+
+            function loadAt(index) {
+                if (index >= sources.length) {
+                    reject(new Error("ECharts load failed"));
+                    return;
+                }
+
+                const script = document.createElement("script");
+                script.src = sources[index];
+                script.async = true;
+                script.onload = () => {
+                    if (window.echarts) {
+                        resolve(window.echarts);
+                    } else {
+                        loadAt(index + 1);
+                    }
+                };
+                script.onerror = () => {
+                    script.remove();
+                    loadAt(index + 1);
+                };
+                document.head.appendChild(script);
+            }
+
+            loadAt(0);
+        });
+
+        window.dashboardReady = function (callback) {
+            window.dashboardEChartsReady
+                .then(() => {
+                    if (document.readyState === "loading") {
+                        document.addEventListener("DOMContentLoaded", callback, { once: true });
+                    } else {
+                        callback();
+                    }
+                })
+                .catch((error) => {
+                    console.error(error);
+                });
+        };
+
+        window.dashboardCharts = new Set();
+        window.dashboardChartObservers = new WeakMap();
+        window.dashboardResizeAllCharts = function () {
+            requestAnimationFrame(() => {
+                requestAnimationFrame(() => {
+                    window.dashboardCharts.forEach((chart) => {
+                        try {
+                            chart.resize();
+                        } catch (error) {
+                            console.error(error);
+                        }
+                    });
+                });
+            });
+        };
+
+        window.dashboardRegisterChart = function (chart) {
+            if (!chart) return chart;
+            window.dashboardCharts.add(chart);
+
+            if (window.ResizeObserver && chart.getDom && !window.dashboardChartObservers.has(chart)) {
+                const observer = new ResizeObserver(() => {
+                    try {
+                        chart.resize();
+                    } catch (error) {
+                        console.error(error);
+                    }
+                });
+                observer.observe(chart.getDom());
+                window.dashboardChartObservers.set(chart, observer);
+            }
+
+            setTimeout(() => {
+                try {
+                    chart.resize();
+                } catch (error) {
+                    console.error(error);
+                }
+            }, 60);
+
+            return chart;
+        };
+    </script>
+    <link rel="stylesheet" href="/static/dashboard-v2.css?v=20260420-3">
+    
+    <style>
+        .prediction-ai-grid {
+            align-items: start;
+        }
+
+        .glm-chat-log {
+            display: grid;
+            gap: 12px;
+            max-height: 420px;
+            overflow-y: auto;
+            padding-right: 4px;
+        }
+
+        .glm-chat-empty {
+            padding: 18px;
+            border-radius: 18px;
+            border: 1px dashed rgba(123, 148, 182, 0.2);
+            background: rgba(255, 255, 255, 0.02);
+            color: var(--muted);
+            line-height: 1.8;
+            font-size: 13px;
+        }
+
+        .glm-chat-bubble {
+            display: grid;
+            gap: 8px;
+            max-width: min(90%, 680px);
+            padding: 14px 16px;
+            border-radius: 18px;
+            border: 1px solid var(--border);
+            background: rgba(255, 255, 255, 0.04);
+            color: var(--text);
+            box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.02);
+        }
+
+        .glm-chat-bubble.user {
+            justify-self: end;
+            background: rgba(73, 199, 255, 0.08);
+            border-color: rgba(73, 199, 255, 0.22);
+        }
+
+        .glm-chat-bubble.assistant {
+            justify-self: start;
+        }
+
+        .glm-chat-role {
+            color: var(--muted);
+            font-size: 12px;
+            font-weight: 700;
+            letter-spacing: 0.02em;
+        }
+
+        .glm-chat-text {
+            color: var(--text);
+            font-size: 13px;
+            line-height: 1.85;
+            white-space: pre-wrap;
+            word-break: break-word;
+        }
+
+        .glm-toolbar {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .glm-followups {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+
+        .strategy-board {
+            display: grid;
+            gap: 16px;
+        }
+
+        .strategy-blueprint {
+            display: grid;
+            gap: 16px;
+        }
+
+        .strategy-hero {
+            display: grid;
+            gap: 18px;
+            padding: 22px;
+            border-radius: 24px;
+            border: 1px solid rgba(132, 159, 196, 0.18);
+            background:
+                radial-gradient(circle at right top, rgba(73, 199, 255, 0.14), transparent 28%),
+                linear-gradient(180deg, rgba(18, 31, 50, 0.97), rgba(8, 16, 28, 0.98));
+            box-shadow:
+                0 20px 44px rgba(2, 8, 18, 0.26),
+                inset 0 1px 0 rgba(255, 255, 255, 0.04);
+        }
+
+        .strategy-hero-kicker {
+            display: inline-block;
+            margin-bottom: 8px;
+            font-size: 11px;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+            color: #8dbbe8;
+        }
+
+        .strategy-hero-title {
+            margin: 0;
+            color: #ffffff;
+            font-size: 28px;
+            line-height: 1.24;
+        }
+
+        .strategy-hero-copy {
+            margin: 0;
+            color: #b9d1ee;
+            font-size: 15px;
+            line-height: 1.95;
+        }
+
+        .strategy-signal-strip {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+            gap: 12px;
+        }
+
+        .strategy-signal-card {
+            padding: 14px 16px;
+            border-radius: 18px;
+            border: 1px solid rgba(132, 159, 196, 0.14);
+            background: rgba(255, 255, 255, 0.04);
+        }
+
+        .strategy-signal-label {
+            color: rgba(170, 193, 223, 0.76);
+            font-size: 11px;
+            font-weight: 700;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+        }
+
+        .strategy-signal-value {
+            margin-top: 10px;
+            color: #ffffff;
+            font-size: 17px;
+            font-weight: 700;
+            line-height: 1.45;
+        }
+
+        .strategy-signal-copy {
+            margin-top: 10px;
+            color: #9cb7dd;
+            font-size: 13px;
+            line-height: 1.8;
+        }
+
+        .strategy-card-grid {
+            display: grid;
+            gap: 16px;
+        }
+
+        .strategy-card {
+            position: relative;
+            padding: 18px;
+            border-radius: 22px;
+            border: 1px solid rgba(132, 159, 196, 0.16);
+            background:
+                radial-gradient(circle at top right, rgba(73, 199, 255, 0.12), transparent 34%),
+                linear-gradient(180deg, rgba(18, 31, 50, 0.96), rgba(9, 17, 30, 0.98));
+            box-shadow:
+                0 18px 38px rgba(2, 8, 18, 0.28),
+                inset 0 1px 0 rgba(255, 255, 255, 0.04);
+            overflow: hidden;
+        }
+
+        .strategy-card::before {
+            content: "";
+            position: absolute;
+            inset: 0 auto auto 0;
+            width: 100%;
+            height: 1px;
+            background: linear-gradient(90deg, rgba(73, 199, 255, 0.28), rgba(73, 199, 255, 0));
+        }
+
+        .strategy-card-head {
+            position: relative;
+            display: flex;
+            flex-wrap: wrap;
+            align-items: flex-start;
+            justify-content: space-between;
+            gap: 16px;
+            margin-bottom: 16px;
+        }
+
+        .strategy-card-title {
+            display: grid;
+            gap: 8px;
+            max-width: 680px;
+        }
+
+        .strategy-card-index {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: fit-content;
+            padding: 5px 10px;
+            border-radius: 999px;
+            background: rgba(73, 199, 255, 0.1);
+            color: #7fd8ff;
+            font-size: 11px;
+            font-weight: 700;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+        }
+
+        .strategy-card-title h4 {
+            margin: 0;
+            color: #ffffff;
+            font-size: 22px;
+            line-height: 1.3;
+        }
+
+        .strategy-card-subtitle {
+            color: #9db7db;
+            font-size: 14px;
+            line-height: 1.85;
+        }
+
+        .strategy-card-summary {
+            margin-top: 12px;
+            padding: 14px 16px;
+            border-radius: 18px;
+            border: 1px solid rgba(132, 159, 196, 0.14);
+            background: rgba(255, 255, 255, 0.035);
+        }
+
+        .strategy-badges {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            align-items: center;
+        }
+
+        .confidence-pill,
+        .risk-pill,
+        .glm-raw-tag {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            padding: 7px 12px;
+            border-radius: 999px;
+            font-size: 12px;
+            font-weight: 700;
+        }
+
+        .confidence-pill {
+            background: rgba(73, 199, 255, 0.12);
+            color: #7fd8ff;
+            box-shadow: inset 0 0 0 1px rgba(73, 199, 255, 0.1);
+        }
+
+        .risk-pill.low {
+            background: rgba(69, 215, 168, 0.14);
+            color: #79efc0;
+        }
+
+        .risk-pill.medium {
+            background: rgba(255, 177, 86, 0.14);
+            color: #ffc977;
+        }
+
+        .risk-pill.high {
+            background: rgba(255, 109, 95, 0.14);
+            color: #ff8d81;
+        }
+
+        .strategy-card-gridline {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+            gap: 12px;
+        }
+
+        .strategy-step-list {
+            display: grid;
+            gap: 12px;
+            margin-top: 16px;
+        }
+
+        .strategy-step {
+            display: grid;
+            grid-template-columns: 44px minmax(0, 1fr);
+            gap: 12px;
+            align-items: flex-start;
+            padding: 14px 15px;
+            border-radius: 18px;
+            border: 1px solid rgba(132, 159, 196, 0.14);
+            background: rgba(255, 255, 255, 0.035);
+        }
+
+        .strategy-step-index {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 44px;
+            height: 44px;
+            border-radius: 14px;
+            background: rgba(73, 199, 255, 0.12);
+            color: #7fd8ff;
+            font-size: 12px;
+            font-weight: 700;
+            letter-spacing: 0.08em;
+        }
+
+        .strategy-step-label {
+            color: rgba(170, 193, 223, 0.78);
+            font-size: 11px;
+            font-weight: 700;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+        }
+
+        .strategy-step-copy {
+            margin-top: 8px;
+            color: #f4f8ff;
+            font-size: 14px;
+            line-height: 1.9;
+            word-break: break-word;
+        }
+
+        .strategy-segment {
+            min-height: 100%;
+            padding: 14px 15px;
+            border-radius: 18px;
+            border: 1px solid rgba(132, 159, 196, 0.14);
+            background: rgba(255, 255, 255, 0.035);
+        }
+
+        .strategy-segment-label {
+            color: rgba(170, 193, 223, 0.78);
+            font-size: 11px;
+            font-weight: 700;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+        }
+
+        .strategy-segment-value {
+            margin-top: 10px;
+            color: #f4f8ff;
+            font-size: 14px;
+            line-height: 1.9;
+            word-break: break-word;
+        }
+
+        .strategy-card-note {
+            margin-top: 14px;
+            padding: 14px 16px;
+            border-radius: 18px;
+            border: 1px solid rgba(73, 199, 255, 0.12);
+            background: linear-gradient(180deg, rgba(73, 199, 255, 0.1), rgba(73, 199, 255, 0.04));
+        }
+
+        .strategy-inline-mark,
+        .strategy-inline-price {
+            display: inline-flex;
+            align-items: center;
+            padding: 0 7px;
+            border-radius: 999px;
+            margin: 0 2px;
+            font-weight: 700;
+        }
+
+        .strategy-inline-mark {
+            background: rgba(73, 199, 255, 0.12);
+            color: #8ddfff;
+        }
+
+        .strategy-inline-price {
+            background: rgba(255, 177, 86, 0.14);
+            color: #ffd08a;
+        }
+
+        .strategy-empty {
+            padding: 18px;
+            border-radius: 18px;
+            border: 1px dashed rgba(123, 148, 182, 0.24);
+            background: rgba(255, 255, 255, 0.02);
+            color: var(--muted);
+            line-height: 1.9;
+            font-size: 14px;
+        }
+
+        .glm-raw-shell {
+            display: grid;
+            gap: 14px;
+        }
+
+        .glm-raw-summary {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 12px;
+        }
+
+        .glm-raw-card {
+            padding: 16px;
+            border-radius: 18px;
+            border: 1px solid rgba(132, 159, 196, 0.16);
+            background: linear-gradient(180deg, rgba(20, 33, 54, 0.94), rgba(9, 18, 31, 0.96));
+        }
+
+        .glm-raw-card h5 {
+            margin: 0 0 10px;
+            color: rgba(170, 193, 223, 0.8);
+            font-size: 11px;
+            font-weight: 700;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+        }
+
+        .glm-raw-card strong {
+            display: block;
+            margin-bottom: 8px;
+            color: #ffffff;
+            font-size: 18px;
+            line-height: 1.35;
+        }
+
+        .glm-raw-card p {
+            margin: 0;
+            color: #a6c0e6;
+            font-size: 13px;
+            line-height: 1.85;
+        }
+
+        .glm-raw-meta-row {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+
+        .glm-raw-tag {
+            background: rgba(255, 255, 255, 0.05);
+            color: #cfe0fb;
+        }
+
+        .glm-raw-code {
+            margin: 0;
+            padding: 18px;
+            border-radius: 18px;
+            border: 1px solid rgba(132, 159, 196, 0.16);
+            background: linear-gradient(180deg, rgba(7, 16, 28, 0.98), rgba(5, 11, 20, 0.98));
+            color: #d8e8ff;
+            font-size: 12px;
+            line-height: 1.8;
+            white-space: pre-wrap;
+            word-break: break-word;
+            max-height: 420px;
+            overflow: auto;
+        }
+
+        .followup-chip {
+            border: 1px solid var(--border);
+            border-radius: 999px;
+            padding: 8px 12px;
+            background: rgba(255, 255, 255, 0.04);
+            color: var(--text);
+            cursor: pointer;
+            font-size: 12px;
+            transition: transform 0.18s ease, border-color 0.18s ease;
+        }
+
+        .followup-chip:hover {
+            transform: translateY(-1px);
+            border-color: rgba(73, 199, 255, 0.26);
+        }
+
+        @media (max-width: 980px) {
+            .prediction-ai-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .glm-chat-bubble {
+                max-width: 100%;
+            }
+
+            .strategy-card-head {
+                flex-direction: column;
+            }
+
+            .strategy-card-title {
+                max-width: 100%;
+            }
+        }
+    </style>
+
+</head>
+<body>
+    <div class="app-shell">
+        <aside class="sidebar">
+            <div class="brand">
+                <span class="brand-mark">QX</span>
+                <div class="brand-title">量化投资驾驶舱</div>
+                <div class="brand-subtitle">实时行情、趋势研判、量化回测与热股追踪统一在一个工作台完成。</div>
+            </div>
+
+            <nav>
+                <ul class="nav-list">
+                    <li>
+                        <a class="nav-link " href="/">
+                            <span class="nav-label">首页总览</span>
+                            <span class="nav-desc">看全局节奏与重点入口</span>
+                        </a>
+                    </li>
+                    <li>
+                        <a class="nav-link " href="/market_analysis">
+                            <span class="nav-label">大盘指数</span>
+                            <span class="nav-desc">日K / 周K / 月K 联动观察</span>
+                        </a>
+                    </li>
+                    <li>
+                        <a class="nav-link active" href="/stock_prediction">
+                            <span class="nav-label">趋势预测</span>
+                            <span class="nav-desc">输入股票后生成清晰研报</span>
+                        </a>
+                    </li>
+                    <li>
+                        <a class="nav-link " href="/stock_quant_analysis">
+                            <span class="nav-label">量化分析</span>
+                            <span class="nav-desc">回测策略收益与交易明细</span>
+                        </a>
+                    </li>
+                    <li>
+                        <a class="nav-link " href="/top_holders">
+                            <span class="nav-label">今日热股</span>
+                            <span class="nav-desc">当天热榜、新闻与情绪模块</span>
+                        </a>
+                    </li>
+                    <li>
+                        <a class="nav-link " href="/fundamental_analysis">
+                            <span class="nav-label">市场基本面</span>
+                            <span class="nav-desc">估值分位与市场温度对照</span>
+                        </a>
+                    </li>
+                </ul>
+            </nav>
+
+            <div class="sidebar-footer">
+                <button class="logout-btn" type="button" onclick="window.location.reload()">刷新工作台</button>
+            </div>
+        </aside>
+
+        <main class="content-shell">
+            <header class="page-topbar">
+                <div>
+                    <h1 class="page-title">股票趋势预测</h1>
+                    <p class="page-subtitle">输入股票代码后，输出更清晰的趋势概览、K 线预测图和完整长研报，不再把结论塞进难读的滚动框里。</p>
+                </div>
+                <div class="live-chip-row">
+                    <div class="live-chip">
+                        <span>系统状态</span>
+                        <strong>实时联动</strong>
+                    </div>
+                    <div class="live-chip">
+                        <span>本地时间</span>
+                        <strong id="page-now">--:--:--</strong>
+                    </div>
+                    
+    <div class="live-chip">
+        <span>输入方式</span>
+        <strong>6 位代码直输</strong>
+    </div>
+
+                </div>
+            </header>
+
+            
+    <section class="hero-panel">
+        <div class="hero-grid two">
+            <div>
+                <h2 class="hero-title">输入更明确，结果更像专业终端。</h2>
+                <p class="hero-subtitle">
+                    预测页现在默认用“6 位股票代码”作为主输入方式，例如 <span class="mono">600519</span>、<span class="mono">000001</span>。
+                    选股后会先给你方向、区间、波动和核心因子，再给出深色 K 线图与完整长研报。
+                </p>
+                <div class="hero-pill-row">
+                    <span class="hero-pill">输入示例明确</span>
+                    <span class="hero-pill">搜索可选，代码直输优先</span>
+                    <span class="hero-pill">研报不再内部滚动</span>
+                    <span class="hero-pill">预测结果清晰分层</span>
+                </div>
+            </div>
+            <div class="hero-side">
+                <div class="glass-card">
+                    <div class="glass-label">推荐操作</div>
+                    <div class="glass-value">先输代码</div>
+                    <div class="glass-note">如果搜索没有命中，也可以直接输入 6 位股票代码后开始预测。</div>
+                </div>
+                <div class="glass-card">
+                    <div class="glass-label">结果结构</div>
+                    <div class="glass-value">先摘要后长研报</div>
+                    <div class="glass-note">先看方向和区间，再下钻图表与长文分析，阅读路径更顺。</div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+            
+    <section class="section-card" style="margin-top: 22px;" id="glmStrategySection" hidden>
+        <div class="section-head">
+            <div>
+                <h3 class="section-title">GLM-4.7-Flash 策略对话</h3>
+                <p class="section-subtitle">基于当前股票预测结果发起多轮对话，生成可执行的量化策略，并以结构化表格展示。</p>
+            </div>
+            <div class="helper-row">
+                <span class="helper-tag">需先完成一次预测</span>
+                <span class="helper-tag">读取环境变量 ZHIPU_API_KEY</span>
+            </div>
+        </div>
+        <div class="section-body panel-stack">
+            <div id="glmStatus" class="status-note">先完成一次股票预测，随后就可以结合预测结果向 GLM-4.7-Flash 追问策略、仓位和风控。</div>
+
+            <div class="split-grid prediction-ai-grid">
+                <div class="panel-stack">
+                    <div class="glm-toolbar">
+                        <div class="control-label">对话记录</div>
+                        <div class="control-actions">
+                            <button type="button" class="btn-secondary" id="glmExampleBtn">填入示例提问</button>
+                            <button type="button" class="btn-secondary" id="clearGlmBtn">清空对话</button>
+                        </div>
+                    </div>
+
+                    <div id="glmChatLog" class="glm-chat-log">
+                        <div class="glm-chat-empty">这里会显示你和 GLM-4.7-Flash 的对话。建议先运行一次预测，再让它根据当前走势、技术指标和预测区间生成策略。</div>
+                    </div>
+
+                    <div class="control-field">
+                        <label class="control-label" for="glmPrompt">向 GLM-4.7-Flash 提问</label>
+                        <textarea
+                            id="glmPrompt"
+                            class="control-textarea"
+                            rows="4"
+                            placeholder="例如：结合当前预测结果，为我生成 3 套适合中短线观察的量化交易策略，并给出入场、仓位、止损和止盈规则。"
+                        ></textarea>
+                        <div class="control-helper">支持多轮追问。建议一次只问一个目标，例如“偏趋势”“偏回调”“偏低风险”。</div>
+                    </div>
+
+                    <div class="control-actions">
+                        <button type="button" class="btn-primary" id="glmSendBtn">发送给 GLM-4.7-Flash</button>
+                    </div>
+                </div>
+
+                <div class="panel-stack">
+                    <div class="insight-grid" id="glmStrategyMeta">
+                        <div class="insight-card">
+                            <h4>市场判断</h4>
+                            <strong>等待生成</strong>
+                            <p>GLM-4.7-Flash 会结合当前预测区间和指标位置，先给出整体看法。</p>
+                        </div>
+                        <div class="insight-card">
+                            <h4>执行重点</h4>
+                            <strong>等待生成</strong>
+                            <p>这里会突出当前最值得优先观察的一项执行重点。</p>
+                        </div>
+                        <div class="insight-card">
+                            <h4>风险级别</h4>
+                            <strong>等待生成</strong>
+                            <p>策略输出后会同步给出整体风险级别和风控提醒。</p>
+                        </div>
+                    </div>
+
+                    <div class="strategy-board" id="glmStrategyTable">
+                        <div id="glmStrategyOverview" class="strategy-blueprint">
+                            <article class="strategy-empty">
+                                AI 原始结果里的总述、市场判断、执行重点和风险等级，会在这里先整理成总览。
+                            </article>
+                        </div>
+
+                        <div id="glmStrategyTableBody" class="strategy-card-grid">
+                            <article class="strategy-empty">完成一次预测并发起提问后，这里会按 AI 原始结果生成策略执行卡。</article>
+                        </div>
+                    </div>
+
+                    <div id="glmStrategyNote" class="status-note warn">策略区会优先按 AI 原始结果重组为可读卡片，便于先比场景，再看执行细节。</div>
+                    <div class="glm-followups" id="glmFollowups"></div>
+                    <div class="panel-stack">
+                        <div class="glm-toolbar">
+                            <div class="control-label">AI 原始结果</div>
+                            <div id="glmRawMeta" class="control-helper">完成一次提问后，这里会显示 AI 原始输出的结构化视图和格式化内容。</div>
+                        </div>
+                        <div id="glmRawOutput" class="glm-raw-shell">
+                            <article class="strategy-empty">完成一次提问后，这里会显示 AI 原始输出的结构化视图和格式化内容。</article>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <section class="section-card">
+        <div class="section-head">
+            <div>
+                <h3 class="section-title">预测参数</h3>
+                <p class="section-subtitle">输入股票代码后可直接开始，其他参数用于微调预测窗口和参考历史区间。</p>
+            </div>
+        </div>
+        <div class="section-body panel-stack">
+            <div class="control-grid wide">
+                <div class="control-field">
+                    <label class="control-label" for="stock-search">股票代码</label>
+                    <div class="search-shell">
+                        <input
+                            id="stock-search"
+                            class="control-input mono"
+                            type="text"
+                            autocomplete="off"
+                            placeholder="请输入 6 位股票代码，例如 600519 或 000001"
+                        >
+                        <div class="search-dropdown" id="searchDropdown"></div>
+                    </div>
+                    <div class="control-helper">
+                        输入框已改为深色高对比文本。支持直接输入代码，也支持按股票代码或名称搜索。
+                    </div>
+                </div>
+                <div class="control-field">
+                    <label class="control-label" for="time-window">预测天数</label>
+                    <input id="time-window" class="control-input mono" type="number" min="5" max="60" value="20">
+                    <div class="control-helper">建议使用 10 到 30 个交易日观察短中期节奏。</div>
+                </div>
+                <div class="control-field">
+                    <label class="control-label" for="history-days">历史样本</label>
+                    <input id="history-days" class="control-input mono" type="number" min="40" max="240" value="90">
+                    <div class="control-helper">用于生成预测的历史数据长度，默认取近 90 个交易日。</div>
+                </div>
+                <div class="control-field">
+                    <label class="control-label" for="factor-preset">分析节奏</label>
+                    <select id="factor-preset" class="control-select">
+                        <option value="balanced">平衡模式</option>
+                        <option value="trend">趋势优先</option>
+                        <option value="momentum">动量优先</option>
+                    </select>
+                    <div class="control-helper">切换会自动帮你调整下方因子选择。</div>
+                </div>
+            </div>
+
+            <div class="row-between" style="flex-wrap: wrap;">
+                <div class="helper-row" id="selectedStockWrap">
+                    <span class="selected-chip">当前未选股票</span>
+                </div>
+                <div class="control-actions">
+                    <button type="button" class="btn-secondary" id="fillExampleBtn">填入示例 600519</button>
+                    <button type="button" class="btn-primary" id="predictBtn">开始预测</button>
+                </div>
+            </div>
+
+            <div>
+                <div class="control-label" style="margin-bottom: 10px;">技术因子</div>
+                <div class="factor-picks" id="factorPicks">
+                    <label class="factor-pill"><input type="checkbox" value="ma" checked><span>均线结构</span></label>
+                    <label class="factor-pill"><input type="checkbox" value="macd" checked><span>MACD</span></label>
+                    <label class="factor-pill"><input type="checkbox" value="rsi" checked><span>RSI</span></label>
+                    <label class="factor-pill"><input type="checkbox" value="kdj"><span>KDJ</span></label>
+                    <label class="factor-pill"><input type="checkbox" value="boll" checked><span>布林带</span></label>
+                    <label class="factor-pill"><input type="checkbox" value="volume" checked><span>量能</span></label>
+                    <label class="factor-pill"><input type="checkbox" value="volatility" checked><span>波动率</span></label>
+                    <label class="factor-pill"><input type="checkbox" value="momentum" checked><span>动量</span></label>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <div id="predictionNotice" class="status-note" style="margin-top: 22px;">
+        输入股票代码并点击“开始预测”后，这里会给出状态提示和加载结果。
+    </div>
+
+    <section class="metric-grid four" id="predictionMetrics" style="margin-top: 22px; display: none;">
+        <div class="metric-card">
+            <div class="metric-label">当前价格</div>
+            <div class="metric-value" id="metricCurrentPrice">--</div>
+            <div class="metric-note" id="metricCurrentPriceNote">实时价格与当日涨跌</div>
+        </div>
+        <div class="metric-card">
+            <div class="metric-label">预测终值</div>
+            <div class="metric-value" id="metricTargetPrice">--</div>
+            <div class="metric-note" id="metricTargetPriceNote">预测窗口最后一个交易日价格</div>
+        </div>
+        <div class="metric-card">
+            <div class="metric-label">预期波动</div>
+            <div class="metric-value" id="metricExpectedChange">--</div>
+            <div class="metric-note" id="metricExpectedChangeNote">终值相对当前价格的预期变化</div>
+        </div>
+        <div class="metric-card">
+            <div class="metric-label">参考置信度</div>
+            <div class="metric-value" id="metricConfidence">--</div>
+            <div class="metric-note" id="metricConfidenceNote">按预测离散度估算的阅读辅助指标</div>
+        </div>
+    </section>
+
+    <section class="section-card" style="margin-top: 22px; display: none;" id="predictionChartSection">
+        <div class="section-head">
+            <div>
+                <h3 class="section-title">趋势 K 线</h3>
+                <p class="section-subtitle">采用深色 K 线与均线叠加方式展示历史走势和预测区间，默认聚焦最近交易日，阅读体验更接近真实行情终端。</p>
+            </div>
+            <div class="helper-row" id="predictionTags"></div>
+        </div>
+        <div class="section-body">
+            <div id="predictionChart" class="chart-stage xl"></div>
+        </div>
+    </section>
+
+    <section class="section-card" style="margin-top: 22px; display: none;" id="predictionReportSection">
+        <div class="section-head">
+            <div>
+                <h3 class="section-title">AI 深度研报</h3>
+                <p class="section-subtitle">上方先看关键信息，下方直接铺开展示完整长研报，页面内不再做内部滚动截断。</p>
+            </div>
+        </div>
+        <div class="section-body report-layout">
+            <div class="insight-grid" id="predictionInsights"></div>
+            <div class="report-meta-row" id="predictionReportMeta"></div>
+            <div id="predictionLongReport" class="prediction-long-report"></div>
+            <div class="status-note warn" id="predictionRiskNote"></div>
+        </div>
+    </section>
+
+        </main>
+    </div>
+
+    <script>
+        (function () {
+            const clock = document.getElementById("page-now");
+            function updateClock() {
+                if (!clock) return;
+                const now = new Date();
+                clock.textContent = now.toLocaleString("zh-CN", {
+                    hour12: false,
+                    month: "2-digit",
+                    day: "2-digit",
+                    hour: "2-digit",
+                    minute: "2-digit",
+                    second: "2-digit"
+                }).replace(",", "");
+            }
+            updateClock();
+            setInterval(updateClock, 1000);
+        })();
+
+        (function () {
+            const prefetched = new Set();
+
+            function shouldPrefetch(anchor) {
+                if (!anchor || !anchor.href) return false;
+                if (anchor.target && anchor.target !== "_self") return false;
+                if (anchor.hasAttribute("download")) return false;
+                const url = new URL(anchor.href, window.location.origin);
+                return url.origin === window.location.origin && url.pathname !== window.location.pathname;
+            }
+
+            function prefetchHref(href) {
+                if (!href || prefetched.has(href)) return;
+                const link = document.createElement("link");
+                link.rel = "prefetch";
+                link.as = "document";
+                link.href = href;
+                document.head.appendChild(link);
+                prefetched.add(href);
+            }
+
+            const anchors = Array.from(document.querySelectorAll("a[href]")).filter(shouldPrefetch);
+            anchors.forEach((anchor) => {
+                const href = anchor.href;
+                anchor.addEventListener("mouseenter", () => prefetchHref(href), { once: true });
+                anchor.addEventListener("touchstart", () => prefetchHref(href), { once: true, passive: true });
+            });
+
+            window.addEventListener("load", () => {
+                anchors.slice(0, 8).forEach((anchor, index) => {
+                    setTimeout(() => prefetchHref(anchor.href), 120 * (index + 1));
+                });
+            });
+        })();
+
+        window.addEventListener("load", () => {
+            setTimeout(window.dashboardResizeAllCharts, 80);
+            setTimeout(window.dashboardResizeAllCharts, 220);
+            setTimeout(window.dashboardResizeAllCharts, 520);
+        });
+
+        window.addEventListener("resize", () => {
+            window.dashboardResizeAllCharts();
+        });
+
+        document.addEventListener("visibilitychange", () => {
+            if (!document.hidden) {
+                window.dashboardResizeAllCharts();
+            }
+        });
+
+        window.dashboardUtils = {
+            clamp(value, min, max) {
+                return Math.max(min, Math.min(max, value));
+            },
+            toNumber(value, digits = 2) {
+                const num = Number(value);
+                return Number.isFinite(num) ? num.toFixed(digits) : "--";
+            },
+            signed(value, digits = 2, suffix = "") {
+                const num = Number(value);
+                if (!Number.isFinite(num)) return "--";
+                const prefix = num > 0 ? "+" : "";
+                return `${prefix}${num.toFixed(digits)}${suffix}`;
+            },
+            changeClass(value) {
+                const num = Number(value);
+                if (!Number.isFinite(num) || num === 0) return "neutral";
+                return num > 0 ? "rise" : "fall";
+            },
+            formatWanYi(value) {
+                const num = Number(value);
+                if (!Number.isFinite(num)) return "--";
+                if (Math.abs(num) >= 10000) {
+                    return `${(num / 10000).toFixed(2)} 万`;
+                }
+                return `${num.toFixed(2)} 亿`;
+            },
+            formatPercent(value, digits = 2) {
+                return this.signed(value, digits, "%");
+            },
+            seriesLine(name, data, color, smooth = true) {
+                return {
+                    name,
+                    type: "line",
+                    smooth,
+                    showSymbol: false,
+                    data,
+                    lineStyle: { width: 3, color },
+                    itemStyle: { color },
+                    areaStyle: {
+                        color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+                            { offset: 0, color: `${color}55` },
+                            { offset: 1, color: `${color}05` }
+                        ])
+                    }
+                };
+            }
+        };
+    </script>
+    
+    <script>
+        window.dashboardReady(() => {
+            let predictionChart = null;
+            const searchInput = document.getElementById("stock-search");
+            const searchDropdown = document.getElementById("searchDropdown");
+            const selectedStockWrap = document.getElementById("selectedStockWrap");
+            const predictBtn = document.getElementById("predictBtn");
+            const fillExampleBtn = document.getElementById("fillExampleBtn");
+            const factorPreset = document.getElementById("factor-preset");
+            const glmSection = document.getElementById("glmStrategySection");
+            const predictionReportSection = document.getElementById("predictionReportSection");
+            const glmPrompt = document.getElementById("glmPrompt");
+            const glmSendBtn = document.getElementById("glmSendBtn");
+            const glmExampleBtn = document.getElementById("glmExampleBtn");
+            const clearGlmBtn = document.getElementById("clearGlmBtn");
+
+            const factorPresets = {
+                balanced: ["ma", "macd", "rsi", "boll", "volume", "volatility", "momentum"],
+                trend: ["ma", "macd", "boll", "volume", "momentum"],
+                momentum: ["macd", "rsi", "kdj", "volume", "volatility", "momentum"]
+            };
+
+            const factorLabels = {
+                ma: "均线结构",
+                macd: "MACD",
+                rsi: "RSI",
+                kdj: "KDJ",
+                boll: "布林带",
+                volume: "量能",
+                volatility: "波动率",
+                momentum: "动量"
+            };
+
+            const state = {
+                selectedCode: "",
+                selectedName: "",
+                result: null,
+                predictionSummary: null,
+                glmMessages: [],
+                glmLastResponse: null,
+                glmLoading: false
+            };
+
+            if (glmSection && predictionReportSection) {
+                predictionReportSection.insertAdjacentElement("afterend", glmSection);
+            }
+
+            function ensurePredictionChart() {
+                if (!predictionChart) {
+                    predictionChart = window.dashboardRegisterChart(echarts.init(document.getElementById("predictionChart")));
+                }
+                return predictionChart;
+            }
+
+            function queueChartPaint(callback) {
+                requestAnimationFrame(() => {
+                    requestAnimationFrame(callback);
+                });
+            }
+
+            function normalizeCode(text) {
+                return String(text || "").replace(/\D/g, "").slice(0, 6);
+            }
+
+            function toFiniteNumber(value) {
+                const num = Number(value);
+                return Number.isFinite(num) ? num : null;
+            }
+
+            function roundTo(value, digits = 2) {
+                const num = toFiniteNumber(value);
+                if (num === null) return null;
+                return Number(num.toFixed(digits));
+            }
+
+            function average(values) {
+                const valid = values.filter(value => Number.isFinite(value));
+                if (!valid.length) return 0;
+                return valid.reduce((sum, value) => sum + value, 0) / valid.length;
+            }
+
+            function calculateMovingAverage(values, period) {
+                return values.map((_, index) => {
+                    if (index < period - 1) return null;
+                    const segment = values.slice(index - period + 1, index + 1).filter(value => Number.isFinite(value));
+                    if (segment.length !== period) return null;
+                    return roundTo(average(segment), 2);
+                });
+            }
+
+            function buildProjectedCandles(history, predictions) {
+                const rangeRatios = history
+                    .slice(-14)
+                    .map(item => {
+                        const high = toFiniteNumber(item.High);
+                        const low = toFiniteNumber(item.Low);
+                        const close = toFiniteNumber(item.Close);
+                        if (high === null || low === null || close === null || close === 0) return null;
+                        return (high - low) / close;
+                    })
+                    .filter(value => Number.isFinite(value));
+
+                const baseRangeRatio = Math.max(average(rangeRatios) || 0.018, 0.009);
+                let previousClose = toFiniteNumber(history[history.length - 1]?.Close) || 0;
+
+                return predictions.map((value, index) => {
+                    const close = toFiniteNumber(value) || previousClose;
+                    const open = previousClose;
+                    const body = Math.abs(close - open);
+                    const wick = Math.max(close * baseRangeRatio * (0.78 + index * 0.015), body * 0.45, 0.01);
+                    const high = Math.max(open, close) + wick;
+                    const low = Math.max(0.01, Math.min(open, close) - wick);
+                    previousClose = close;
+                    return [roundTo(open), roundTo(close), roundTo(low), roundTo(high)];
+                });
+            }
+
+            function stripEmoji(text) {
+                return String(text || "")
+                    .replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]\uFE0F?/gu, "")
+                    .replace(/\s{2,}/g, " ")
+                    .trim();
+            }
+
+            function stripHtml(html) {
+                const node = document.createElement("div");
+                node.innerHTML = String(html || "");
+                return stripEmoji(node.textContent || node.innerText || "");
+            }
+
+            function escapeHtml(value) {
+                return String(value ?? "")
+                    .replace(/&/g, "&amp;")
+                    .replace(/</g, "&lt;")
+                    .replace(/>/g, "&gt;")
+                    .replace(/"/g, "&quot;")
+                    .replace(/'/g, "&#39;");
+            }
+
+            function formatMultiline(value, fallback = "-") {
+                const text = String(value || "").trim();
+                if (!text) return escapeHtml(fallback);
+                return escapeHtml(text).replace(/\n+/g, "<br>");
+            }
+
+            function formatStrategyRichText(value, fallback = "-") {
+                const text = String(value || "").trim();
+                if (!text) return escapeHtml(fallback);
+
+                const tokenPattern = /(MA\d+|MACD|RSI|KDJ|DIF|DEA|金叉|死叉|止损|止盈|超卖|超买|底仓|加仓|减仓|企稳|跌破|突破|\d+(?:\.\d+)?(?:\s*[-~至到]\s*\d+(?:\.\d+)?)?%?)/g;
+                let html = "";
+                let lastIndex = 0;
+
+                for (const match of text.matchAll(tokenPattern)) {
+                    const valueText = match[0];
+                    const index = match.index ?? 0;
+                    html += escapeHtml(text.slice(lastIndex, index));
+                    html += `<span class="${/\d/.test(valueText) ? "strategy-inline-price" : "strategy-inline-mark"}">${escapeHtml(valueText)}</span>`;
+                    lastIndex = index + valueText.length;
+                }
+
+                html += escapeHtml(text.slice(lastIndex));
+                return html.replace(/\n+/g, "<br>");
+            }
+
+            function stripJsonFence(text) {
+                return String(text || "")
+                    .trim()
+                    .replace(/^```(?:json)?\s*/i, "")
+                    .replace(/\s*```$/i, "")
+                    .trim();
+            }
+
+            function tryParseJsonText(text) {
+                const cleaned = stripJsonFence(text);
+                if (!cleaned) return null;
+                try {
+                    return JSON.parse(cleaned);
+                } catch (error) {
+                    return null;
+                }
+            }
+
+            function pickGlmField(primary, secondary = "") {
+                return String(primary || secondary || "").trim();
+            }
+
+            function normalizeGlmStrategyRow(item, index = 0) {
+                if (!item || typeof item !== "object") return null;
+
+                const confidenceValue = Number(item.confidence);
+                const confidence = Number.isFinite(confidenceValue)
+                    ? Math.max(0, Math.min(100, Math.round(confidenceValue)))
+                    : 60;
+
+                return {
+                    strategy_name: pickGlmField(item.strategy_name, item.name) || `策略 ${index + 1}`,
+                    market_condition: pickGlmField(item.market_condition, item.scenario || item.setup),
+                    entry_rule: pickGlmField(item.entry_rule, item.entry),
+                    position_rule: pickGlmField(item.position_rule, item.position || item.position_plan),
+                    exit_rule: pickGlmField(item.exit_rule, item.take_profit_stop_loss || item.exit),
+                    holding_period: pickGlmField(item.holding_period, item.holding),
+                    risk_level: pickGlmField(item.risk_level, item.risk) || "中",
+                    confidence,
+                    rationale: pickGlmField(item.rationale, item.reason)
+                };
+            }
+
+            function getGlmRawPayload(response) {
+                if (!response) return null;
+                const parsed = tryParseJsonText(response.raw_content || "");
+                return parsed && typeof parsed === "object" ? parsed : null;
+            }
+
+            function getGlmDisplayRows(response, rawPayload) {
+                const rawRows = Array.isArray(rawPayload?.strategy_table)
+                    ? rawPayload.strategy_table
+                    : Array.isArray(rawPayload?.strategies)
+                        ? rawPayload.strategies
+                        : [];
+
+                const normalizedRawRows = rawRows
+                    .map((item, index) => normalizeGlmStrategyRow(item, index))
+                    .filter(Boolean);
+
+                if (normalizedRawRows.length) return normalizedRawRows;
+
+                return (Array.isArray(response?.strategy_table) ? response.strategy_table : [])
+                    .map((item, index) => normalizeGlmStrategyRow(item, index))
+                    .filter(Boolean);
+            }
+
+            function getGlmFollowups(response, rawPayload) {
+                const rawFollowups = Array.isArray(rawPayload?.follow_up)
+                    ? rawPayload.follow_up
+                    : Array.isArray(rawPayload?.next_questions)
+                        ? rawPayload.next_questions
+                        : [];
+
+                const source = rawFollowups.length ? rawFollowups : (Array.isArray(response?.follow_up) ? response.follow_up : []);
+
+                return source
+                    .map(item => String(item || "").trim())
+                    .filter(Boolean)
+                    .slice(0, 4);
+            }
+
+            function getRiskKeyword(riskLevel) {
+                const raw = String(riskLevel || "");
+                const lowered = raw.toLowerCase();
+                if (lowered.includes("high") || raw.includes("\u9ad8")) return "high";
+                if (lowered.includes("low") || raw.includes("\u4f4e")) return "low";
+                return "medium";
+            }
+
+            function getRiskLabel(riskLevel) {
+                const raw = String(riskLevel || "").trim();
+                const lowered = raw.toLowerCase();
+                if (lowered.includes("high") || raw.includes("\u9ad8")) return "\u9ad8";
+                if (lowered.includes("low") || raw.includes("\u4f4e")) return "\u4f4e";
+                if (raw) return raw;
+                return "\u4e2d";
+            }
+
+            function normalizeRiskClass(riskLevel) {
+                const value = String(riskLevel || "").toLowerCase();
+                if (value.includes("high") || value.includes("高")) return "high";
+                if (value.includes("low") || value.includes("低")) return "low";
+                return "medium";
+            }
+
+            function setGlmStatus(message, tone = "") {
+                const node = document.getElementById("glmStatus");
+                node.className = `status-note ${tone}`.trim();
+                node.textContent = message;
+            }
+
+            function setGlmVisibility(visible) {
+                if (!glmSection) return;
+                glmSection.hidden = !visible;
+            }
+
+            function buildGlmContext() {
+                if (!state.result || !state.predictionSummary) return null;
+                const latest = (state.result.historical_data || []).slice(-10);
+                return {
+                    stock_code: state.result.stock_code,
+                    stock_name: state.result.stock_name,
+                    realtime_info: state.result.realtime_info || {},
+                    selected_factors: state.result.selected_factors || [],
+                    historical_data: latest,
+                    predictions: (state.result.predictions || []).slice(0, 10),
+                    prediction_dates: (state.result.prediction_dates || []).slice(0, 10),
+                    prediction_reason: stripHtml(state.result.prediction_reason || ""),
+                    summary: {
+                        current_price: state.predictionSummary.currentPrice,
+                        target_price: state.predictionSummary.targetPrice,
+                        expected_change: state.predictionSummary.expectedChange,
+                        confidence: state.predictionSummary.confidence,
+                        min_prediction: state.predictionSummary.minPred,
+                        max_prediction: state.predictionSummary.maxPred
+                    }
+                };
+            }
+
+            function renderGlmChat() {
+                const log = document.getElementById("glmChatLog");
+                if (!state.glmMessages.length && !state.glmLoading) {
+                    log.innerHTML = `
+                        <div class="glm-chat-empty">
+                            这里会显示你和 GLM-4.7-Flash 的对话。建议先运行一次预测，再让它根据当前走势、技术指标和预测区间生成策略。
+                        </div>
+                    `;
+                    return;
+                }
+
+                const items = state.glmMessages.map(message => `
+                    <article class="glm-chat-bubble ${message.role === "user" ? "user" : "assistant"}">
+                        <div class="glm-chat-role">${message.role === "user" ? "你" : "GLM-4.7-Flash"}</div>
+                        <div class="glm-chat-text">${escapeHtml(message.content)}</div>
+                    </article>
+                `);
+
+                if (state.glmLoading) {
+                    items.push(`
+                        <article class="glm-chat-bubble assistant">
+                            <div class="glm-chat-role">GLM-4.7-Flash</div>
+                            <div class="glm-chat-text">正在结合当前预测结果生成结构化策略，请稍候...</div>
+                        </article>
+                    `);
+                }
+
+                log.innerHTML = items.join("");
+                log.scrollTop = log.scrollHeight;
+            }
+
+            function renderGlmRaw(response = null) {
+                const rawNode = document.getElementById("glmRawOutput");
+                const metaNode = document.getElementById("glmRawMeta");
+                if (!rawNode || !metaNode) return;
+
+                if (!response) {
+                    metaNode.textContent = "完成一次提问后，这里会显示 AI 原始输出的结构化视图和格式化内容。";
+                    rawNode.innerHTML = `
+                        <article class="strategy-empty">
+                            完成一次提问后，这里会先显示原始结果摘要，再附上格式化后的 JSON 或原始文本，方便直接核对模型原话。
+                        </article>
+                    `;
+                    return;
+                }
+
+                const rawText = stripJsonFence(response.raw_content || "");
+                const rawPayload = getGlmRawPayload(response);
+                const rawFollowups = getGlmFollowups(response, rawPayload);
+                const prettyContent = rawPayload
+                    ? JSON.stringify(rawPayload, null, 2)
+                    : (rawText || String(response.reply || "本次没有拿到可展示的原始输出。"));
+                const rawReply = pickGlmField(rawPayload?.reply, rawPayload?.analysis || rawPayload?.message || response.reply || "未返回结论");
+                const rawView = pickGlmField(rawPayload?.market_view, rawPayload?.view || response.market_view || "未标注");
+                const rawFocus = pickGlmField(rawPayload?.execution_focus, rawPayload?.focus || response.execution_focus || "未标注");
+                const rawRisk = pickGlmField(rawPayload?.risk_level, rawPayload?.overall_risk || response.risk_level || "中");
+                const rawDisclaimer = pickGlmField(rawPayload?.disclaimer, response.disclaimer || "");
+
+                metaNode.textContent = String(response.raw_mode || "").includes("fallback")
+                    ? "当前页面优先按 AI 原始结果重组展示；若原始结构不完整，系统可能补充了兜底字段。"
+                    : rawPayload
+                        ? "当前页面已按 AI 原始 JSON 重新整理，下面保留格式化后的原文方便核对。"
+                        : "本次没有拿到可解析的原始 JSON，下面按原始文本重新整理并保留原文。";
+
+                rawNode.innerHTML = `
+                    <div class="glm-raw-summary">
+                        <article class="glm-raw-card">
+                            <h5>原始结论</h5>
+                            <strong>${escapeHtml(rawView || "待补充")}</strong>
+                            <p>${formatMultiline(rawReply, "本次未返回明确结论。")}</p>
+                        </article>
+                        <article class="glm-raw-card">
+                            <h5>执行重点</h5>
+                            <strong>${escapeHtml(rawFocus || "待补充")}</strong>
+                            <p>这里展示的是 AI 原始输出里的重点句，适合和下方策略卡片一起对照。</p>
+                        </article>
+                        <article class="glm-raw-card">
+                            <h5>风险等级</h5>
+                            <strong>${escapeHtml(rawRisk || "中")}</strong>
+                            <p>${formatMultiline(rawDisclaimer, "如果你更关心风险控制，可以优先看止损规则和持有周期。")}</p>
+                        </article>
+                    </div>
+                    ${rawFollowups.length ? `
+                        <div class="glm-followups">
+                            ${rawFollowups.map(item => `<button type="button" class="followup-chip" data-followup="${escapeHtml(item)}">${escapeHtml(item)}</button>`).join("")}
+                        </div>
+                    ` : ""}
+                    <div class="glm-raw-meta-row">
+                        <span class="glm-raw-tag">${escapeHtml(response.model || "AI")}</span>
+                        <span class="glm-raw-tag">${escapeHtml(response.raw_mode || "structured")}</span>
+                        <span class="glm-raw-tag">${rawPayload ? "JSON 已解析" : "原始文本"}</span>
+                    </div>
+                    <pre class="glm-raw-code">${escapeHtml(prettyContent)}</pre>
+                `;
+
+                rawNode.querySelectorAll(".followup-chip").forEach(button => {
+                    button.addEventListener("click", () => {
+                        glmPrompt.value = button.dataset.followup || "";
+                        glmPrompt.focus();
+                    });
+                });
+            }
+
+            function renderGlmStrategy(response = null) {
+                const meta = document.getElementById("glmStrategyMeta");
+                const overview = document.getElementById("glmStrategyOverview");
+                const tableBody = document.getElementById("glmStrategyTableBody");
+                const note = document.getElementById("glmStrategyNote");
+                const followups = document.getElementById("glmFollowups");
+
+                if (!response) {
+                    renderGlmRaw(null);
+                    overview.innerHTML = `
+                        <article class="strategy-empty">
+                            AI 原始结果里的总述、市场判断、执行重点和风险等级，会在这里先整理成总览。
+                        </article>
+                    `;
+                    meta.innerHTML = `
+                        <div class="insight-card">
+                            <h4>市场判断</h4>
+                            <strong>等待生成</strong>
+                            <p>GLM-4.7-Flash 会结合当前预测区间和指标位置，先给出整体看法。</p>
+                        </div>
+                        <div class="insight-card">
+                            <h4>执行重点</h4>
+                            <strong>等待生成</strong>
+                            <p>这里会突出当前最值得优先观察的一项执行重点。</p>
+                        </div>
+                        <div class="insight-card">
+                            <h4>风险级别</h4>
+                            <strong>等待生成</strong>
+                            <p>策略输出后会同步给出整体风险级别和风控提醒。</p>
+                        </div>
+                    `;
+                    tableBody.innerHTML = `
+                        <article class="strategy-empty">
+                            完成一次预测并发起提问后，这里会按 AI 原始结果生成策略执行卡。
+                        </article>
+                    `;
+                    note.className = "status-note warn";
+                    note.textContent = "策略区会严格按 AI 原始结果的字段重组，先看总述，再看每条策略的执行路径。";
+                    followups.innerHTML = "";
+                    return;
+                }
+
+                const rawPayload = getGlmRawPayload(response);
+                const rows = getGlmDisplayRows(response, rawPayload);
+                const marketView = pickGlmField(rawPayload?.market_view, rawPayload?.view || response.market_view || "已生成");
+                const executionFocus = pickGlmField(rawPayload?.execution_focus, rawPayload?.focus || response.execution_focus || "结合入场与风控执行");
+                const overallRisk = pickGlmField(rawPayload?.risk_level, rawPayload?.overall_risk || response.risk_level || "中");
+                const overallReply = pickGlmField(rawPayload?.reply, rawPayload?.analysis || rawPayload?.message || response.reply || "GLM-4.7-Flash 已返回对当前走势的结构化看法。");
+                const followupItems = getGlmFollowups(response, rawPayload);
+                const riskClass = getRiskKeyword(overallRisk);
+                const confidenceValues = rows
+                    .map(item => Number(item.confidence))
+                    .filter(value => Number.isFinite(value));
+                const averageConfidence = confidenceValues.length
+                    ? Math.round(confidenceValues.reduce((sum, value) => sum + value, 0) / confidenceValues.length)
+                    : null;
+                renderGlmRaw(response);
+
+                overview.innerHTML = `
+                    <section class="strategy-hero">
+                        <div class="strategy-hero-main">
+                            <span class="strategy-hero-kicker">AI 原始总述</span>
+                            <h4 class="strategy-hero-title">${escapeHtml(marketView || "已生成")}</h4>
+                            <p class="strategy-hero-copy">${formatStrategyRichText(overallReply, "本次未返回完整总述。")}</p>
+                        </div>
+                        <div class="strategy-signal-strip">
+                            <article class="strategy-signal-card">
+                                <div class="strategy-signal-label">执行重点</div>
+                                <div class="strategy-signal-value">${escapeHtml(executionFocus || "待补充")}</div>
+                                <div class="strategy-signal-copy">这里直接对应原始结果里的 execution_focus，适合先看触发信号和确认条件。</div>
+                            </article>
+                            <article class="strategy-signal-card">
+                                <div class="strategy-signal-label">整体风险</div>
+                                <div class="strategy-signal-value">${escapeHtml(getRiskLabel(overallRisk))}</div>
+                                <div class="strategy-signal-copy">这里直接对应原始结果里的 risk_level，用于先做仓位和节奏判断。</div>
+                            </article>
+                            <article class="strategy-signal-card">
+                                <div class="strategy-signal-label">策略数量</div>
+                                <div class="strategy-signal-value">${rows.length} 条</div>
+                                <div class="strategy-signal-copy">每条策略卡都按 AI 原始 strategy_table 的字段拆成执行路径，而不是压成一张长表。</div>
+                            </article>
+                            <article class="strategy-signal-card">
+                                <div class="strategy-signal-label">平均置信度</div>
+                                <div class="strategy-signal-value">${averageConfidence === null ? "--" : averageConfidence + " / 100"}</div>
+                                <div class="strategy-signal-copy">如果不同策略的置信度差异很大，可以优先保留高置信度方案。</div>
+                            </article>
+                        </div>
+                    </section>
+                `;
+
+                meta.innerHTML = `
+                    <div class="insight-card">
+                        <h4>市场判断</h4>
+                        <strong>${escapeHtml(marketView || "已生成")}</strong>
+                        <p>${escapeHtml(overallReply)}</p>
+                    </div>
+                    <div class="insight-card">
+                        <h4>执行重点</h4>
+                        <strong>${escapeHtml(executionFocus || "结合入场与风控执行")}</strong>
+                        <p>优先把这一点和下方策略表一起看，可以更快筛掉不适合当前节奏的方案。</p>
+                    </div>
+                    <div class="insight-card">
+                        <h4>风险级别</h4>
+                        <strong>${escapeHtml(overallRisk || "中")}</strong>
+                        <p>本次共生成 ${rows.length} 条策略，适合先比较风险等级，再选择执行路径。</p>
+                    </div>
+                `;
+
+                if (!rows.length) {
+                    tableBody.innerHTML = `
+                        <article class="strategy-empty">
+                            GLM-4.7-Flash 已经返回内容，但没有给出可直接渲染的策略列表。你可以继续追问“请按策略名称、适用行情、入场、仓位、止损重新输出”。
+                        </article>
+                    `;
+                } else {
+                    tableBody.innerHTML = rows.map((item, index) => `
+                        <article class="strategy-card">
+                            <div class="strategy-card-head">
+                                <div class="strategy-card-title">
+                                    <span class="strategy-card-index">策略 ${String(index + 1).padStart(2, "0")}</span>
+                                    <h4>${escapeHtml(item.strategy_name || ("策略 " + (index + 1)))}</h4>
+                                    <div class="strategy-card-subtitle">${formatStrategyRichText(item.rationale || item.market_condition, "策略说明待补充")}</div>
+                                </div>
+                                <div class="strategy-badges">
+                                    <span class="risk-pill ${getRiskKeyword(item.risk_level)}">${escapeHtml(getRiskLabel(item.risk_level))}风险</span>
+                                    <span class="confidence-pill">${escapeHtml(item.confidence ?? 60)} / 100</span>
+                                </div>
+                            </div>
+
+                            <div class="strategy-card-summary">
+                                <div class="strategy-segment-label">适用行情</div>
+                                <div class="strategy-segment-value">${formatStrategyRichText(item.market_condition, "未给出")}</div>
+                            </div>
+
+                            <div class="strategy-step-list">
+                                <article class="strategy-step">
+                                    <div class="strategy-step-index">01</div>
+                                    <div>
+                                        <div class="strategy-step-label">入场规则</div>
+                                        <div class="strategy-step-copy">${formatStrategyRichText(item.entry_rule, "未给出")}</div>
+                                    </div>
+                                </article>
+                                <article class="strategy-step">
+                                    <div class="strategy-step-index">02</div>
+                                    <div>
+                                        <div class="strategy-step-label">仓位规则</div>
+                                        <div class="strategy-step-copy">${formatStrategyRichText(item.position_rule, "未给出")}</div>
+                                    </div>
+                                </article>
+                                <article class="strategy-step">
+                                    <div class="strategy-step-index">03</div>
+                                    <div>
+                                        <div class="strategy-step-label">止盈止损</div>
+                                        <div class="strategy-step-copy">${formatStrategyRichText(item.exit_rule, "未给出")}</div>
+                                    </div>
+                                </article>
+                            </div>
+
+                            <div class="strategy-card-gridline">
+                                <section class="strategy-segment">
+                                    <div class="strategy-segment-label">持有周期</div>
+                                    <div class="strategy-segment-value">${formatStrategyRichText(item.holding_period, "未给出")}</div>
+                                </section>
+                                <section class="strategy-segment">
+                                    <div class="strategy-segment-label">策略理由</div>
+                                    <div class="strategy-segment-value">${formatStrategyRichText(item.rationale, "原始结果未单独说明策略理由。")}</div>
+                                </section>
+                            </div>
+                        </article>
+                    `).join("");
+                }
+
+                note.className = `status-note ${riskClass === "high" ? "warn" : riskClass === "low" ? "positive" : ""}`.trim();
+                note.textContent = pickGlmField(rawPayload?.disclaimer, response.disclaimer || "以上内容仅用于辅助分析，不构成投资建议。");
+
+                followups.innerHTML = followupItems.map(item => `
+                    <button type="button" class="followup-chip" data-followup="${escapeHtml(item)}">${escapeHtml(item)}</button>
+                `).join("");
+
+                followups.querySelectorAll(".followup-chip").forEach(button => {
+                    button.addEventListener("click", () => {
+                        glmPrompt.value = button.dataset.followup || "";
+                        glmPrompt.focus();
+                    });
+                });
+            }
+
+            function resetGlmPanel(withStatus = true) {
+                const hasPrediction = Boolean(state.result && state.predictionSummary);
+                setGlmVisibility(hasPrediction);
+                state.glmMessages = [];
+                state.glmLastResponse = null;
+                state.glmLoading = false;
+                renderGlmChat();
+                renderGlmStrategy();
+                if (withStatus) {
+                    setGlmStatus("先完成一次股票预测，随后就可以结合预测结果向 GLM-4.7-Flash 追问策略、仓位和风控。");
+                }
+            }
+
+            function getSelectedFactors() {
+                return Array.from(document.querySelectorAll("#factorPicks input:checked")).map(input => input.value);
+            }
+
+            function applyPreset(name) {
+                const picks = new Set(factorPresets[name] || factorPresets.balanced);
+                document.querySelectorAll("#factorPicks input").forEach(input => {
+                    input.checked = picks.has(input.value);
+                });
+            }
+
+            function getFactorLabel(key) {
+                return factorLabels[key] || String(key || "").toUpperCase();
+            }
+
+            function setSelectedStock(code, name = "") {
+                state.selectedCode = normalizeCode(code);
+                state.selectedName = name;
+                selectedStockWrap.innerHTML = state.selectedCode
+                    ? `<span class="selected-chip">已选择 ${state.selectedCode}${name ? ` · ${name}` : ""}</span>`
+                    : `<span class="selected-chip">当前未选股票</span>`;
+            }
+
+            function showNotice(message, tone = "") {
+                const notice = document.getElementById("predictionNotice");
+                notice.className = `status-note ${tone}`.trim();
+                notice.textContent = message;
+            }
+
+            async function searchStocks(keyword) {
+                if (!keyword || keyword.length < 2) {
+                    searchDropdown.style.display = "none";
+                    searchDropdown.innerHTML = "";
+                    return;
+                }
+
+                try {
+                    const resp = await fetch(`/api/search_stocks?q=${encodeURIComponent(keyword)}`);
+                    const data = await resp.json();
+                    if (!Array.isArray(data) || !data.length) {
+                        searchDropdown.style.display = "none";
+                        searchDropdown.innerHTML = "";
+                        return;
+                    }
+
+                    searchDropdown.innerHTML = data.map(item => `
+                        <div class="search-option" data-code="${item.code}" data-name="${item.name}">
+                            <span class="search-option-code mono">${item.code}</span>
+                            <span class="search-option-name">${item.name}</span>
+                        </div>
+                    `).join("");
+                    searchDropdown.style.display = "block";
+
+                    searchDropdown.querySelectorAll(".search-option").forEach(option => {
+                        option.addEventListener("click", () => {
+                            const code = option.dataset.code;
+                            const name = option.dataset.name;
+                            searchInput.value = `${code} ${name}`;
+                            setSelectedStock(code, name);
+                            searchDropdown.style.display = "none";
+                        });
+                    });
+                } catch (error) {
+                    console.error(error);
+                }
+            }
+
+            function deriveConfidence(currentPrice, predictions) {
+                if (!predictions.length || !currentPrice) return 50;
+                const maxPrice = Math.max(...predictions);
+                const minPrice = Math.min(...predictions);
+                const spread = ((maxPrice - minPrice) / currentPrice) * 100;
+                return Math.max(42, Math.min(88, Math.round(86 - spread * 2.4)));
+            }
+
+            function buildSummary(data) {
+                const utils = window.dashboardUtils;
+                const history = data.historical_data || [];
+                const predictions = (data.predictions || []).map(item => Number(item));
+                const latest = history[history.length - 1] || {};
+                const currentPrice = Number(data.realtime_info?.price || latest.Close || 0);
+                const targetPrice = Number(predictions[predictions.length - 1] || currentPrice);
+                const expectedChange = currentPrice ? ((targetPrice - currentPrice) / currentPrice) * 100 : 0;
+                const confidence = deriveConfidence(currentPrice, predictions);
+                const minPred = predictions.length ? Math.min(...predictions) : currentPrice;
+                const maxPred = predictions.length ? Math.max(...predictions) : currentPrice;
+
+                document.getElementById("predictionMetrics").style.display = "grid";
+                document.getElementById("metricCurrentPrice").textContent = utils.toNumber(currentPrice);
+                document.getElementById("metricCurrentPrice").className = `metric-value ${utils.changeClass(data.realtime_info?.change_percent || 0)}`;
+                document.getElementById("metricCurrentPriceNote").textContent =
+                    `${data.stock_name || data.stock_code} 今日 ${utils.formatPercent(data.realtime_info?.change_percent || 0)}`;
+
+                document.getElementById("metricTargetPrice").textContent = utils.toNumber(targetPrice);
+                document.getElementById("metricTargetPrice").className = `metric-value ${utils.changeClass(expectedChange)}`;
+                document.getElementById("metricTargetPriceNote").textContent = `预测窗口 ${predictions.length} 个交易日`;
+
+                document.getElementById("metricExpectedChange").textContent = utils.formatPercent(expectedChange);
+                document.getElementById("metricExpectedChange").className = `metric-value ${utils.changeClass(expectedChange)}`;
+                document.getElementById("metricExpectedChangeNote").textContent =
+                    `预测区间 ${utils.toNumber(minPred)} - ${utils.toNumber(maxPred)}`;
+
+                document.getElementById("metricConfidence").textContent = `${confidence} / 100`;
+                document.getElementById("metricConfidence").className = `metric-value ${confidence >= 70 ? "rise" : confidence >= 55 ? "neutral" : "fall"}`;
+                document.getElementById("metricConfidenceNote").textContent = "预测路径越平滑、离散度越低，阅读辅助置信度越高。";
+
+                showNotice(
+                    `${data.stock_name || data.stock_code} 已完成预测。建议先看上方摘要卡片，再看下方 K 线图和完整研报。`,
+                    expectedChange >= 0 ? "positive" : "warn"
+                );
+
+                return { history, predictions, currentPrice, targetPrice, expectedChange, confidence, latest, minPred, maxPred };
+            }
+
+            function renderChart(data) {
+                const utils = window.dashboardUtils;
+                const rawHistory = data.historical_data || [];
+                const history = rawHistory.slice(-Math.min(rawHistory.length, 72));
+                const predictions = (data.predictions || []).map(item => Number(item));
+                const forecastDates = data.prediction_dates || [];
+                const dates = history.map(item => item.Date);
+                const allDates = dates.concat(forecastDates);
+                const historicalCandles = history.map(item => [
+                    roundTo(item.Open),
+                    roundTo(item.Close),
+                    roundTo(item.Low),
+                    roundTo(item.High)
+                ]);
+                const projectedCandles = buildProjectedCandles(history, predictions);
+                const historicalClose = history.map(item => toFiniteNumber(item.Close));
+                const combinedClose = historicalClose.concat(predictions.map(item => toFiniteNumber(item)));
+                const ma5Series = calculateMovingAverage(combinedClose, 5);
+                const ma10Series = calculateMovingAverage(combinedClose, 10);
+                const ma20Series = calculateMovingAverage(combinedClose, 20);
+                const currentPrice = Number(data.realtime_info?.price || history[history.length - 1]?.Close || 0);
+                const forecastStart = forecastDates[0];
+                const forecastEnd = forecastDates[forecastDates.length - 1];
+                const emptyHistoryPadding = new Array(predictions.length).fill("-");
+                const emptyForecastPadding = new Array(history.length).fill("-");
+
+                document.getElementById("predictionChartSection").style.display = "block";
+                document.getElementById("predictionTags").innerHTML = [
+                    `<span class="helper-tag">深色 K 线</span>`,
+                    `<span class="helper-tag">预测区间 ${forecastDates.length} 天</span>`,
+                    ...((data.selected_factors || []).map(item => `<span class="helper-tag">${getFactorLabel(item)}</span>`))
+                ].join("");
+
+                queueChartPaint(() => {
+                    const chart = ensurePredictionChart();
+                    chart.resize();
+                    chart.setOption({
+                        backgroundColor: "transparent",
+                        animationDuration: 420,
+                        animationDurationUpdate: 260,
+                        tooltip: {
+                            trigger: "axis",
+                            axisPointer: {
+                                type: "cross",
+                                lineStyle: { color: "rgba(149, 168, 200, 0.38)", type: "dashed" },
+                                crossStyle: { color: "rgba(149, 168, 200, 0.38)" },
+                                label: {
+                                    backgroundColor: "rgba(12, 22, 37, 0.94)",
+                                    color: "#eef4ff"
+                                }
+                            },
+                            confine: true,
+                            backgroundColor: "rgba(8, 18, 32, 0.96)",
+                            borderColor: "rgba(73, 199, 255, 0.22)",
+                            textStyle: { color: "#eef4ff" },
+                            formatter(params) {
+                                const items = Array.isArray(params) ? params : [params];
+                                const dateLabel = items[0]?.axisValueLabel || items[0]?.name || "--";
+                                const candleItem = items.find(item => item.seriesType === "candlestick" && Array.isArray(item.data));
+                                let html = `<div class="mono" style="margin-bottom: 8px; color: #b9cae5;">${dateLabel}</div>`;
+
+                                if (candleItem?.data) {
+                                    const [open, close, low, high] = candleItem.data;
+                                    const change = open ? ((close - open) / open) * 100 : 0;
+                                    html += `
+                                        <div style="display:grid; gap:4px; margin-bottom:8px;">
+                                            <div>${candleItem.seriesName}</div>
+                                            <div>开 ${utils.toNumber(open)}　收 ${utils.toNumber(close)}</div>
+                                            <div>高 ${utils.toNumber(high)}　低 ${utils.toNumber(low)}</div>
+                                            <div style="color:${change >= 0 ? "#ff8d81" : "#64e4c4"};">日内变化 ${utils.formatPercent(change)}</div>
+                                        </div>
+                                    `;
+                                }
+
+                                items
+                                    .filter(item => item.seriesType === "line" && item.data !== null && item.data !== "-")
+                                    .forEach(item => {
+                                        html += `
+                                            <div style="display:flex; align-items:center; gap:8px; margin-top:4px;">
+                                                <span style="display:inline-block; width:8px; height:8px; border-radius:999px; background:${item.color};"></span>
+                                                <span>${item.seriesName}</span>
+                                                <strong style="margin-left:auto; color:#eef4ff;">${utils.toNumber(item.data)}</strong>
+                                            </div>
+                                        `;
+                                    });
+
+                                return html;
+                            }
+                        },
+                        legend: {
+                            top: 10,
+                            left: 0,
+                            itemWidth: 18,
+                            itemHeight: 10,
+                            textStyle: { color: "#95a8c8", fontSize: 12 }
+                        },
+                        grid: { left: 62, right: 28, top: 60, bottom: 64 },
+                        xAxis: {
+                            type: "category",
+                            data: allDates,
+                            boundaryGap: true,
+                            axisLine: { lineStyle: { color: "rgba(123, 148, 182, 0.2)" } },
+                            axisTick: { lineStyle: { color: "rgba(123, 148, 182, 0.18)" } },
+                            axisLabel: {
+                                color: "#6d84a7",
+                                hideOverlap: true,
+                                formatter(value) {
+                                    return String(value || "").slice(5).replace("-", "/");
+                                }
+                            }
+                        },
+                        yAxis: {
+                            type: "value",
+                            scale: true,
+                            min(value) {
+                                return roundTo(value.min * 0.985);
+                            },
+                            max(value) {
+                                return roundTo(value.max * 1.015);
+                            },
+                            axisLabel: {
+                                color: "#6d84a7",
+                                formatter(value) {
+                                    return utils.toNumber(value);
+                                }
+                            },
+                            splitLine: { lineStyle: { color: "rgba(123, 148, 182, 0.08)" } }
+                        },
+                        series: [
+                            {
+                                name: "历史K线",
+                                type: "candlestick",
+                                data: historicalCandles.concat(emptyHistoryPadding),
+                                barMaxWidth: 16,
+                                itemStyle: {
+                                    color: "#ff6d5f",
+                                    color0: "#45d7a8",
+                                    borderColor: "#ff9185",
+                                    borderColor0: "#6be4bc"
+                                },
+                                markLine: currentPrice ? {
+                                    symbol: "none",
+                                    lineStyle: { type: "dashed", color: "rgba(149, 168, 200, 0.45)" },
+                                    label: {
+                                        color: "#b9cae5",
+                                        backgroundColor: "rgba(12, 22, 37, 0.94)",
+                                        formatter: `现价 ${utils.toNumber(currentPrice)}`
+                                    },
+                                    data: [{ yAxis: roundTo(currentPrice) }]
+                                } : undefined
+                            },
+                            {
+                                name: "预测K线",
+                                type: "candlestick",
+                                data: emptyForecastPadding.concat(projectedCandles),
+                                barMaxWidth: 14,
+                                itemStyle: {
+                                    color: "rgba(255, 177, 86, 0.72)",
+                                    color0: "rgba(116, 240, 197, 0.68)",
+                                    borderColor: "#ffb156",
+                                    borderColor0: "#74f0c5"
+                                },
+                                markArea: forecastStart && forecastEnd ? {
+                                    silent: true,
+                                    itemStyle: { color: "rgba(73, 199, 255, 0.06)" },
+                                    label: { color: "#9ed8ff", fontSize: 12 },
+                                    data: [[
+                                        { xAxis: forecastStart, name: "预测区间" },
+                                        { xAxis: forecastEnd }
+                                    ]]
+                                } : undefined
+                            },
+                            {
+                                name: "MA5",
+                                type: "line",
+                                data: ma5Series,
+                                showSymbol: false,
+                                smooth: true,
+                                connectNulls: false,
+                                lineStyle: { width: 2.2, color: "#49c7ff" },
+                                itemStyle: { color: "#49c7ff" }
+                            },
+                            {
+                                name: "MA10",
+                                type: "line",
+                                data: ma10Series,
+                                showSymbol: false,
+                                smooth: true,
+                                connectNulls: false,
+                                lineStyle: { width: 2.2, color: "#74f0c5" },
+                                itemStyle: { color: "#74f0c5" }
+                            },
+                            {
+                                name: "MA20",
+                                type: "line",
+                                data: ma20Series,
+                                showSymbol: false,
+                                smooth: true,
+                                connectNulls: false,
+                                lineStyle: { width: 2.4, color: "#ffb156" },
+                                itemStyle: { color: "#ffb156" }
+                            }
+                        ]
+                    }, { notMerge: true, lazyUpdate: true });
+                });
+            }
+
+            function normalizeReportHtml(html, data) {
+                const wrapper = document.createElement("div");
+                wrapper.innerHTML = String(html || "");
+
+                const title = wrapper.querySelector("h1");
+                if (title) {
+                    title.textContent = `${data.stock_name || data.stock_code} AI 深度趋势研报`;
+                }
+
+                const subtitle = title?.parentElement?.querySelector("p");
+                if (subtitle) {
+                    subtitle.textContent = "量化趋势模型与多因子研判 | 自动生成的结构化长研报";
+                }
+
+                wrapper.querySelectorAll("h1, h2, h3, h4, p, li, strong, span").forEach(node => {
+                    if (!node.children.length) {
+                        node.textContent = stripEmoji(node.textContent || "");
+                    }
+                });
+
+                return wrapper.innerHTML;
+            }
+
+            function renderReport(data, summary) {
+                const utils = window.dashboardUtils;
+                const latest = summary.latest || {};
+                const rsi = Number(latest.RSI || 0);
+                const ma20 = Number(latest.MA20 || 0);
+                const currentPrice = summary.currentPrice || 0;
+                const targetPrice = summary.targetPrice || 0;
+                const expectedChange = summary.expectedChange || 0;
+                const predictions = data.predictions || [];
+                const forecastRange = predictions.length ? Math.max(...predictions) - Math.min(...predictions) : 0;
+                const directionText = expectedChange >= 3 ? "趋势偏强" : expectedChange >= 0 ? "震荡偏强" : expectedChange <= -3 ? "趋势偏弱" : "震荡偏弱";
+                const rsiText = rsi >= 70 ? "偏热" : rsi <= 30 ? "偏冷" : "中性";
+                const priceVsMa20 = ma20 ? ((currentPrice - ma20) / ma20) * 100 : 0;
+                const reportHtml = normalizeReportHtml(data.prediction_reason || "", data);
+                const reportWordCount = stripHtml(reportHtml).length;
+                const selectedFactors = (data.selected_factors || []).map(getFactorLabel);
+
+                document.getElementById("predictionReportSection").style.display = "block";
+                document.getElementById("predictionInsights").innerHTML = `
+                    <div class="insight-card">
+                        <h4>方向判断</h4>
+                        <strong class="${utils.changeClass(expectedChange)}">${directionText}</strong>
+                        <p>预测终值相对当前价格 ${utils.formatPercent(expectedChange)}，先看方向再看回撤空间。</p>
+                    </div>
+                    <div class="insight-card">
+                        <h4>目标区间</h4>
+                        <strong>${utils.toNumber(summary.minPred)} - ${utils.toNumber(summary.maxPred)}</strong>
+                        <p>区间波动约 ${utils.toNumber((forecastRange / (currentPrice || 1)) * 100, 2)}%，便于预估交易容错。</p>
+                    </div>
+                    <div class="insight-card">
+                        <h4>RSI 节奏</h4>
+                        <strong>${utils.toNumber(rsi, 1)} / ${rsiText}</strong>
+                        <p>帮助判断短线资金是否过热，避免只盯目标价而忽视节奏风险。</p>
+                    </div>
+                    <div class="insight-card">
+                        <h4>相对 MA20</h4>
+                        <strong class="${utils.changeClass(priceVsMa20)}">${utils.formatPercent(priceVsMa20)}</strong>
+                        <p>观察当前价格与中期均线的偏离位置，确认趋势延续还是均值回归。</p>
+                    </div>
+                `;
+
+                document.getElementById("predictionReportMeta").innerHTML = [
+                    `<span class="report-meta-chip"><strong>完整长研报</strong><span>直接铺开展示</span></span>`,
+                    `<span class="report-meta-chip"><strong>${reportWordCount}</strong><span>字以上正文</span></span>`,
+                    `<span class="report-meta-chip"><strong>${predictions.length}</strong><span>个交易日预测</span></span>`,
+                    `<span class="report-meta-chip"><strong>${utils.toNumber(targetPrice)}</strong><span>预测终值</span></span>`,
+                    `<span class="report-meta-chip"><strong>${selectedFactors.length ? selectedFactors.join(" / ") : "多因子"}</strong><span>模型关注维度</span></span>`
+                ].join("");
+
+                document.getElementById("predictionLongReport").innerHTML = `
+                    <article class="rich-report-shell">
+                        <div class="rich-report-brief">
+                            <div class="rich-report-brief-title">研报摘要</div>
+                            <p>${data.stock_name || data.stock_code} 当前价格 ${utils.toNumber(currentPrice)}，预测窗口末端参考价为 ${utils.toNumber(targetPrice)}，整体判断为 <strong class="${utils.changeClass(expectedChange)}">${directionText}</strong>。下方已经直接展开完整长研报，适合一次性通读，不再需要在局部滚动框里来回翻找结论。</p>
+                            <p>${selectedFactors.length ? `本次重点参考因子包括 ${selectedFactors.join("、")}。` : "本次结果基于多因子框架进行综合判断。"} 建议将图表与研报结合阅读，先看 K 线衔接是否自然，再看分项论证是否支持该方向。</p>
+                        </div>
+                        <div class="rich-report-prose">${reportHtml}</div>
+                    </article>
+                `;
+
+                const factorHint = selectedFactors.length
+                    ? `本次重点观察因子为：${selectedFactors.join("、")}。`
+                    : "当前采用的是默认多因子组合。";
+                const riskText = forecastRange / (currentPrice || 1) > 0.08
+                    ? "预测区间偏宽，说明未来路径分歧较大，阅读时应优先关注区间与风控，而不是单一目标价。"
+                    : "预测区间相对收敛，但这并不代表市场一定线性运行，仍需结合盘中成交与消息面确认。";
+
+                document.getElementById("predictionRiskNote").textContent = `风险提示：${riskText} ${factorHint} 以上研报基于历史数据与模型推演生成，不构成投资建议。`;
+            }
+
+            async function sendGlmMessage() {
+                const question = glmPrompt.value.trim();
+                if (!question) {
+                    setGlmStatus("请输入想让 GLM-4.7-Flash 回答的策略问题。", "warn");
+                    glmPrompt.focus();
+                    return;
+                }
+
+                const predictionContext = buildGlmContext();
+                if (!predictionContext) {
+                    setGlmStatus("请先完成一次股票预测，再让 GLM-4.7-Flash 根据当前预测结果生成策略。", "warn");
+                    return;
+                }
+
+                state.glmMessages.push({ role: "user", content: question });
+                state.glmLoading = true;
+                renderGlmChat();
+                glmPrompt.value = "";
+                glmSendBtn.disabled = true;
+                setGlmStatus("GLM-4.7-Flash 正在结合当前预测结果生成结构化策略，请稍候...");
+
+                try {
+                    const resp = await fetch("/api/glm_strategy_chat", {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({
+                            messages: state.glmMessages,
+                            prediction_context: predictionContext
+                        })
+                    });
+                    const payload = await resp.json();
+                    if (!resp.ok || !payload.success) {
+                        throw new Error(payload.error || "GLM-4.7-Flash 调用失败");
+                    }
+
+                    const assistantReply = payload.data?.reply || "GLM-4.7-Flash 已返回策略建议。";
+                    state.glmMessages.push({ role: "assistant", content: assistantReply });
+                    state.glmLastResponse = payload.data || null;
+                    renderGlmStrategy(state.glmLastResponse);
+                    setGlmStatus(
+                        `${payload.data?.stock_name || predictionContext.stock_name || predictionContext.stock_code} 的策略建议已生成，可以继续追问更细的入场和风控规则。`,
+                        getRiskKeyword(payload.data?.risk_level) === "high" ? "warn" : "positive"
+                    );
+                } catch (error) {
+                    console.error(error);
+                    setGlmStatus(`GLM-4.7-Flash 调用失败：${error.message || "请稍后重试"}`, "warn");
+                } finally {
+                    state.glmLoading = false;
+                    renderGlmChat();
+                    glmSendBtn.disabled = false;
+                }
+            }
+
+            async function runPrediction() {
+                const directCode = normalizeCode(searchInput.value);
+                const code = state.selectedCode || directCode;
+                const timeWindow = Number(document.getElementById("time-window").value || 20);
+                const historyDays = Number(document.getElementById("history-days").value || 90);
+                const factors = getSelectedFactors();
+
+                if (!code || code.length !== 6) {
+                    showNotice("请输入正确的 6 位股票代码，例如 600519 或 000001。", "warn");
+                    searchInput.focus();
+                    return;
+                }
+
+                if (!factors.length) {
+                    showNotice("请至少保留 1 个技术因子后再开始预测。", "warn");
+                    return;
+                }
+
+                setSelectedStock(code, code === state.selectedCode ? state.selectedName : "");
+                predictBtn.disabled = true;
+                predictBtn.textContent = "预测中...";
+                showNotice("正在生成趋势图与深度研报，请稍候。");
+
+                try {
+                    const resp = await fetch("/api/predict", {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({
+                            stock_code: code,
+                            time_window: timeWindow,
+                            history_days: historyDays,
+                            factors
+                        })
+                    });
+                    const payload = await resp.json();
+                    if (!payload.success) {
+                        throw new Error(payload.error || "预测失败");
+                    }
+
+                    state.result = payload.data;
+                    const summary = buildSummary(payload.data);
+                    state.predictionSummary = summary;
+                    resetGlmPanel(false);
+                    setGlmVisibility(true);
+                    showNotice(
+                        `${payload.data.stock_name || payload.data.stock_code} 的预测已完成，下方已解锁 GLM-4.7-Flash 策略对话，可继续生成量化策略表。`,
+                        "positive"
+                    );
+                    setGlmStatus(
+                        `${payload.data.stock_name || payload.data.stock_code} 的预测上下文已更新，现在可以让 GLM-4.7-Flash 生成量化策略表。`
+                    );
+                    renderChart(payload.data);
+                    renderReport(payload.data, summary);
+                } catch (error) {
+                    console.error(error);
+                    showNotice(`预测失败：${error.message || "请稍后重试"}`, "warn");
+                } finally {
+                    predictBtn.disabled = false;
+                    predictBtn.textContent = "开始预测";
+                }
+            }
+
+            let searchTimer = null;
+            searchInput.addEventListener("input", () => {
+                const keyword = searchInput.value.trim();
+                const code = normalizeCode(keyword);
+                if (code.length === 6) {
+                    setSelectedStock(code, code === state.selectedCode ? state.selectedName : "");
+                } else if (state.selectedCode && !keyword.includes(state.selectedCode)) {
+                    setSelectedStock("", "");
+                }
+                clearTimeout(searchTimer);
+                searchTimer = setTimeout(() => searchStocks(keyword), 180);
+            });
+
+            document.addEventListener("click", event => {
+                if (!event.target.closest(".search-shell")) {
+                    searchDropdown.style.display = "none";
+                }
+            });
+
+            factorPreset.addEventListener("change", event => applyPreset(event.target.value));
+            fillExampleBtn.addEventListener("click", () => {
+                searchInput.value = "600519 贵州茅台";
+                setSelectedStock("600519", "贵州茅台");
+                searchDropdown.style.display = "none";
+            });
+            glmExampleBtn.addEventListener("click", () => {
+                glmPrompt.value = "结合当前预测结果，为我生成 3 套适合中短线观察的量化交易策略，并给出入场、仓位、止损、止盈和退出条件。";
+                glmPrompt.focus();
+            });
+            clearGlmBtn.addEventListener("click", () => {
+                resetGlmPanel();
+                glmPrompt.value = "";
+            });
+            predictBtn.addEventListener("click", runPrediction);
+            glmSendBtn.addEventListener("click", sendGlmMessage);
+            glmPrompt.addEventListener("keydown", event => {
+                if ((event.ctrlKey || event.metaKey) && event.key === "Enter") {
+                    event.preventDefault();
+                    sendGlmMessage();
+                }
+            });
+            applyPreset("balanced");
+            resetGlmPanel();
+
+            window.addEventListener("resize", () => {
+                if (predictionChart) {
+                    predictionChart.resize();
+                }
+            });
+        });
+    </script>
+
+</body>
+</html>

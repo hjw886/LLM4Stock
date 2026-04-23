@@ -1,0 +1,470 @@
+{% extends "base_dashboard.html" %}
+{% set active_page = "quant" %}
+
+{% block title %}量化分析 - 量化投资驾驶舱{% endblock %}
+{% block page_title %}量化分析{% endblock %}
+{% block page_subtitle %}把策略结果拆成清晰的收益卡片、曲线图和交易明细，解决“点了开始之后整页看不清”的问题。{% endblock %}
+
+{% block topbar_chips %}
+    <div class="live-chip">
+        <span>策略类型</span>
+        <strong>AI / MA / RSI / MACD / BOLL</strong>
+    </div>
+{% endblock %}
+
+{% block hero %}
+    <section class="hero-panel">
+        <div class="hero-grid two">
+            <div>
+                <h2 class="hero-title">先看收益质量，再看交易过程。</h2>
+                <p class="hero-subtitle">
+                    量化分析页现在把回测结果拆成更容易阅读的层级：第一眼看收益、回撤和胜率，
+                    第二眼看资金曲线是否稳定，第三眼再看每笔交易。页面信息密度仍然高，但不再混乱。
+                </p>
+                <div class="hero-pill-row">
+                    <span class="hero-pill">核心指标先展示</span>
+                    <span class="hero-pill">图表对比更清晰</span>
+                    <span class="hero-pill">交易明细高对比</span>
+                    <span class="hero-pill">无交易时也会明确提示</span>
+                </div>
+            </div>
+            <div class="hero-side">
+                <div class="glass-card">
+                    <div class="glass-label">回测原则</div>
+                    <div class="glass-value">先看回撤</div>
+                    <div class="glass-note">只看收益很容易误判策略质量，回撤、胜率和交易次数同样重要。</div>
+                </div>
+                <div class="glass-card">
+                    <div class="glass-label">适用场景</div>
+                    <div class="glass-value">验证想法</div>
+                    <div class="glass-note">适合拿来做“策略体检”，而不是把单次回测结果当成未来收益承诺。</div>
+                </div>
+            </div>
+        </div>
+    </section>
+{% endblock %}
+
+{% block content %}
+    <section class="section-card">
+        <div class="section-head">
+            <div>
+                <h3 class="section-title">回测参数</h3>
+                <p class="section-subtitle">先选股票，再选策略和时间区间。默认值适合直接快速回测。</p>
+            </div>
+        </div>
+        <div class="section-body panel-stack">
+            <div class="control-grid compact">
+                <div class="control-field">
+                    <label class="control-label" for="quantStockCode">股票代码</label>
+                    <input id="quantStockCode" class="control-input mono" type="text" value="000001" placeholder="例如 000001 或 600519">
+                    <div class="control-helper">量化回测优先支持 A 股 6 位代码。</div>
+                </div>
+                <div class="control-field">
+                    <label class="control-label" for="quantStrategy">策略</label>
+                    <select id="quantStrategy" class="control-select">
+                        <option value="ai">AI 综合策略</option>
+                        <option value="ma">均线策略</option>
+                        <option value="rsi">RSI 策略</option>
+                        <option value="macd">MACD 策略</option>
+                        <option value="boll">布林带策略</option>
+                    </select>
+                    <div class="control-helper" id="strategyHint">综合多项技术指标，适合作为默认观察模式。</div>
+                </div>
+                <div class="control-field">
+                    <label class="control-label" for="quantStartDate">开始日期</label>
+                    <input id="quantStartDate" class="control-input mono" type="date">
+                    <div class="control-helper">建议先覆盖至少 6 到 12 个月，避免样本过短。</div>
+                </div>
+                <div class="control-field">
+                    <label class="control-label" for="quantCapital">初始资金</label>
+                    <input id="quantCapital" class="control-input mono" type="number" min="10" value="100">
+                    <div class="control-helper">单位是“万元”，默认 100 万。</div>
+                </div>
+            </div>
+
+            <div class="row-between" style="flex-wrap: wrap;">
+                <div class="sticky-metrics" id="quantMeta">
+                    <span class="sticky-chip">输出包含收益曲线、基准对比和交易表</span>
+                </div>
+                <div class="control-actions">
+                    <button type="button" class="btn-secondary" id="quantFillExample">填入示例 600519</button>
+                    <button type="button" class="btn-primary" id="runBacktestBtn">开始回测</button>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <div id="quantNotice" class="status-note" style="margin-top: 22px;">
+        点击“开始回测”后，系统会展示策略收益、基准收益、资金曲线和交易记录。
+    </div>
+
+    <section class="section-card" id="quantSummarySection" style="margin-top: 22px; display: none;">
+        <div class="section-head">
+            <div>
+                <h3 class="section-title">回测摘要</h3>
+                <p class="section-subtitle">把最重要的风险收益指标放在第一屏，避免信息过载。</p>
+            </div>
+        </div>
+        <div class="section-body">
+            <div class="metric-grid auto" id="quantMetrics"></div>
+        </div>
+    </section>
+
+    <div class="split-grid" style="margin-top: 22px; display: none;" id="quantChartsSection">
+        <section class="section-card">
+            <div class="section-head">
+                <div>
+                    <h3 class="section-title">策略 vs 基准</h3>
+                    <p class="section-subtitle">横向比较策略净值和买入持有基准的差异。</p>
+                </div>
+            </div>
+            <div class="section-body">
+                <div id="quantCompareChart" class="chart-stage medium"></div>
+            </div>
+        </section>
+        <section class="section-card">
+            <div class="section-head">
+                <div>
+                    <h3 class="section-title">资金曲线</h3>
+                    <p class="section-subtitle">观察净值是否平滑、回撤是否集中。</p>
+                </div>
+            </div>
+            <div class="section-body">
+                <div id="quantCapitalChart" class="chart-stage medium"></div>
+            </div>
+        </section>
+    </div>
+
+    <div class="split-grid" style="margin-top: 22px; display: none;" id="quantDetailSection">
+        <section class="section-card">
+            <div class="section-head">
+                <div>
+                    <h3 class="section-title">策略结论</h3>
+                    <p class="section-subtitle">把收益、回撤和交易次数串起来看，判断策略是否有可执行性。</p>
+                </div>
+            </div>
+            <div class="section-body report-layout">
+                <div class="report-grid" id="quantReportGrid"></div>
+                <div class="status-note warn" id="quantRiskNote"></div>
+            </div>
+        </section>
+
+        <section class="section-card">
+            <div class="section-head">
+                <div>
+                    <h3 class="section-title">交易明细</h3>
+                    <p class="section-subtitle">只显示最关键的买卖信息，颜色和标签都做了高对比处理。</p>
+                </div>
+            </div>
+            <div class="section-body table-wrap">
+                <table class="data-table" id="quantTradeTable">
+                    <thead>
+                        <tr>
+                            <th>日期</th>
+                            <th>方向</th>
+                            <th>价格</th>
+                            <th>股数</th>
+                            <th>成交额</th>
+                            <th>盈亏</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td colspan="6" class="muted">暂无交易记录</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    </div>
+{% endblock %}
+
+{% block extra_scripts %}
+    <script>
+        window.dashboardReady(() => {
+        const strategyHints = {
+            ai: "综合多项技术指标，适合作为默认观察模式。",
+            ma: "通过 MA5 与 MA20 的交叉判断趋势切换。",
+            rsi: "利用 RSI 超买超卖阈值寻找反转机会。",
+            macd: "通过 MACD 与信号线的交叉捕捉趋势动能变化。",
+            boll: "根据价格接近布林上下轨时的回归特性进行交易。"
+        };
+
+        let compareChart = null;
+        let capitalChart = null;
+
+        const stockCodeInput = document.getElementById("quantStockCode");
+        const strategySelect = document.getElementById("quantStrategy");
+        const startDateInput = document.getElementById("quantStartDate");
+        const capitalInput = document.getElementById("quantCapital");
+        const notice = document.getElementById("quantNotice");
+        const runBacktestBtn = document.getElementById("runBacktestBtn");
+
+        function ensureCompareChart() {
+            if (!compareChart) {
+                compareChart = window.dashboardRegisterChart(echarts.init(document.getElementById("quantCompareChart")));
+            }
+            return compareChart;
+        }
+
+        function ensureCapitalChart() {
+            if (!capitalChart) {
+                capitalChart = window.dashboardRegisterChart(echarts.init(document.getElementById("quantCapitalChart")));
+            }
+            return capitalChart;
+        }
+
+        function queueChartPaint(callback) {
+            requestAnimationFrame(() => {
+                requestAnimationFrame(callback);
+            });
+        }
+
+        function normalizeCode(text) {
+            return String(text || "").replace(/\D/g, "").slice(0, 6);
+        }
+
+        function updateStrategyHint() {
+            document.getElementById("strategyHint").textContent = strategyHints[strategySelect.value] || strategyHints.ai;
+        }
+
+        function setNotice(message, tone = "") {
+            notice.className = `status-note ${tone}`.trim();
+            notice.textContent = message;
+        }
+
+        function setDefaultDates() {
+            const today = new Date();
+            const past = new Date();
+            past.setFullYear(today.getFullYear() - 1);
+            startDateInput.value = past.toISOString().slice(0, 10);
+        }
+
+        function buildMetric(label, value, note, className = "") {
+            return `
+                <div class="metric-card">
+                    <div class="metric-label">${label}</div>
+                    <div class="metric-value ${className}">${value}</div>
+                    <div class="metric-note">${note}</div>
+                </div>
+            `;
+        }
+
+        function renderSummary(data) {
+            const utils = window.dashboardUtils;
+            const metrics = document.getElementById("quantMetrics");
+            const totalReturnClass = utils.changeClass(data.total_return);
+            const annualReturnClass = utils.changeClass(data.annual_return);
+            const drawdownClass = data.max_drawdown > 15 ? "fall" : data.max_drawdown > 8 ? "neutral" : "rise";
+            const sharpeClass = data.sharpe_ratio >= 1 ? "rise" : data.sharpe_ratio >= 0.3 ? "neutral" : "fall";
+
+            document.getElementById("quantSummarySection").style.display = "block";
+            metrics.innerHTML = [
+                buildMetric("总收益", `${utils.formatPercent(data.total_return)}`, "回测区间内策略总回报", totalReturnClass),
+                buildMetric("年化收益", `${utils.formatPercent(data.annual_return)}`, "按交易日折算后的年化表现", annualReturnClass),
+                buildMetric("最大回撤", `${utils.toNumber(data.max_drawdown)}%`, "越低通常越稳健", drawdownClass),
+                buildMetric("夏普比率", utils.toNumber(data.sharpe_ratio), "衡量风险收益效率", sharpeClass),
+                buildMetric("胜率", `${utils.toNumber(data.win_rate)}%`, "以已平仓交易为基础统计", data.win_rate >= 50 ? "rise" : "fall"),
+                buildMetric("交易次数", `${data.trade_count || 0}`, "卖出次数越多，意味着信号更频繁", "neutral"),
+                buildMetric("期末资金", `${utils.toNumber(data.final_capital)} 万`, "单位：万元", utils.changeClass(data.final_capital - data.initial_capital)),
+                buildMetric("盈亏比", utils.toNumber(data.profit_loss_ratio), "平均盈利 / 平均亏损", data.profit_loss_ratio >= 1 ? "rise" : "fall")
+            ].join("");
+
+            setNotice(
+                `回测完成：总收益 ${utils.formatPercent(data.total_return)}，最大回撤 ${utils.toNumber(data.max_drawdown)}%。建议先看曲线是否平滑，再决定是否认可这套策略。`,
+                data.total_return >= 0 ? "positive" : "warn"
+            );
+        }
+
+        function renderCharts(data) {
+            document.getElementById("quantChartsSection").style.display = "grid";
+
+            queueChartPaint(() => {
+                const compare = ensureCompareChart();
+                const capital = ensureCapitalChart();
+                compare.resize();
+                capital.resize();
+
+                compare.setOption({
+                    backgroundColor: "transparent",
+                    tooltip: {
+                        trigger: "axis",
+                        backgroundColor: "rgba(8, 18, 32, 0.96)",
+                        borderColor: "rgba(73, 199, 255, 0.18)",
+                        textStyle: { color: "#eef4ff" }
+                    },
+                    legend: { top: 6, textStyle: { color: "#95a8c8" } },
+                    grid: { left: 56, right: 28, top: 44, bottom: 44 },
+                    xAxis: {
+                        type: "category",
+                        boundaryGap: false,
+                        data: data.dates || [],
+                        axisLine: { lineStyle: { color: "rgba(123, 148, 182, 0.2)" } },
+                        axisLabel: { color: "#6d84a7", hideOverlap: true }
+                    },
+                    yAxis: {
+                        type: "value",
+                        axisLabel: { color: "#6d84a7" },
+                        splitLine: { lineStyle: { color: "rgba(123, 148, 182, 0.08)" } }
+                    },
+                    series: [
+                        window.dashboardUtils.seriesLine("策略净值", data.strategy_returns || [], "#49c7ff"),
+                        window.dashboardUtils.seriesLine("基准净值", data.benchmark_returns || [], "#ffb156")
+                    ]
+                });
+
+                capital.setOption({
+                    backgroundColor: "transparent",
+                    tooltip: {
+                        trigger: "axis",
+                        backgroundColor: "rgba(8, 18, 32, 0.96)",
+                        borderColor: "rgba(73, 199, 255, 0.18)",
+                        textStyle: { color: "#eef4ff" }
+                    },
+                    grid: { left: 56, right: 28, top: 28, bottom: 44 },
+                    xAxis: {
+                        type: "category",
+                        boundaryGap: false,
+                        data: data.dates || [],
+                        axisLine: { lineStyle: { color: "rgba(123, 148, 182, 0.2)" } },
+                        axisLabel: { color: "#6d84a7", hideOverlap: true }
+                    },
+                    yAxis: {
+                        type: "value",
+                        axisLabel: { color: "#6d84a7" },
+                        splitLine: { lineStyle: { color: "rgba(123, 148, 182, 0.08)" } }
+                    },
+                    series: [
+                        window.dashboardUtils.seriesLine("资金曲线", data.capital_curve || [], "#74f0c5")
+                    ]
+                });
+            });
+        }
+
+        function renderReport(data) {
+            const utils = window.dashboardUtils;
+            const reportGrid = document.getElementById("quantReportGrid");
+            const tradeTableBody = document.querySelector("#quantTradeTable tbody");
+            const riskNote = document.getElementById("quantRiskNote");
+            const strategyName = strategySelect.options[strategySelect.selectedIndex].textContent;
+
+            document.getElementById("quantDetailSection").style.display = "grid";
+
+            const qualityText = data.total_return > 0 && data.max_drawdown < 12
+                ? "收益和回撤的组合相对均衡，说明这套策略在当前样本内具备一定可读性。"
+                : data.total_return > 0
+                    ? "虽然收益为正，但回撤偏大，说明策略持有体验可能并不舒适。"
+                    : "当前样本下收益不足，建议把它当成反例，重点看信号是否过于频繁或滞后。";
+
+            const tradingText = data.trade_count > 0
+                ? `本次共完成 ${data.trade_count} 次完整交易，胜率 ${utils.toNumber(data.win_rate)}%，盈亏比 ${utils.toNumber(data.profit_loss_ratio)}。`
+                : "本次回测没有形成完整卖出交易，说明信号不足或样本窗口与策略节奏不匹配。";
+
+            reportGrid.innerHTML = `
+                <article class="report-card">
+                    <h4>策略结论</h4>
+                    <div class="report-text">
+                        <p>${strategyName} 在当前样本内得到总收益 <strong class="${utils.changeClass(data.total_return)}">${utils.formatPercent(data.total_return)}</strong>，最大回撤 ${utils.toNumber(data.max_drawdown)}%。</p>
+                        <p>${qualityText}</p>
+                    </div>
+                </article>
+                <article class="report-card">
+                    <h4>交易节奏</h4>
+                    <div class="report-text">
+                        <p>${tradingText}</p>
+                        <p>如果交易次数过少，策略可能缺乏适配性；如果交易次数过多，则要关注手续费与噪音信号。</p>
+                    </div>
+                </article>
+                <article class="report-card">
+                    <h4>阅读建议</h4>
+                    <div class="report-text">
+                        <p>建议先看“策略 vs 基准”是否长期跑赢，再看资金曲线有没有大幅锯齿和深回撤。</p>
+                        <p>如果只是局部时间段跑赢，而长期回撤更深，则说明策略稳定性仍有问题。</p>
+                    </div>
+                </article>
+                <article class="report-card">
+                    <h4>下一步优化</h4>
+                    <div class="report-text">
+                        <p>可以继续更换股票、调整时间区间，或对比不同策略，观察收益来源是趋势行情还是偶然波动。</p>
+                        <p>更可靠的判断来自多样本、多阶段的重复验证，而不是单次好看的收益数字。</p>
+                    </div>
+                </article>
+            `;
+
+            riskNote.textContent = data.max_drawdown > 15
+                ? "风险提示：当前策略回撤偏大，即使最终收益为正，也要谨慎把它直接用于实盘判断。"
+                : "风险提示：本页展示的是历史回测结果，不代表未来收益，仍需结合市场环境理解。";
+
+            tradeTableBody.innerHTML = Array.isArray(data.trades) && data.trades.length
+                ? data.trades.slice(-12).reverse().map(item => `
+                    <tr>
+                        <td>${item.date}</td>
+                        <td><span class="trade-badge ${item.type === "买入" ? "buy" : "sell"}">${item.type}</span></td>
+                        <td class="mono">${utils.toNumber(item.price)}</td>
+                        <td class="mono">${item.shares || 0}</td>
+                        <td class="mono">${utils.toNumber(item.amount)}</td>
+                        <td class="mono ${utils.changeClass(item.profit || 0)}">${utils.signed(item.profit || 0)}</td>
+                    </tr>
+                `).join("")
+                : `<tr><td colspan="6" class="muted">当前样本内没有形成完整交易，可能是策略信号不足，也可能是区间太短。</td></tr>`;
+        }
+
+        async function runBacktest() {
+            const stockCode = normalizeCode(stockCodeInput.value);
+            if (stockCode.length !== 6) {
+                setNotice("请输入正确的 6 位股票代码后再开始回测。", "warn");
+                stockCodeInput.focus();
+                return;
+            }
+
+            runBacktestBtn.disabled = true;
+            runBacktestBtn.textContent = "回测中...";
+            setNotice("正在执行回测，请稍候。", "");
+
+            try {
+                const resp = await fetch("/api/backtest", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                        stock_code: stockCode,
+                        strategy: strategySelect.value,
+                        start_date: startDateInput.value,
+                        initial_capital: Number(capitalInput.value || 100)
+                    })
+                });
+                const payload = await resp.json();
+                if (!payload.success) {
+                    throw new Error(payload.error || "回测失败");
+                }
+
+                renderSummary(payload.data);
+                renderCharts(payload.data);
+                renderReport(payload.data);
+            } catch (error) {
+                console.error(error);
+                setNotice(`回测失败：${error.message || "请稍后重试"}`, "warn");
+            } finally {
+                runBacktestBtn.disabled = false;
+                runBacktestBtn.textContent = "开始回测";
+            }
+        }
+
+        strategySelect.addEventListener("change", updateStrategyHint);
+        document.getElementById("quantFillExample").addEventListener("click", () => {
+            stockCodeInput.value = "600519";
+        });
+        runBacktestBtn.addEventListener("click", runBacktest);
+
+        updateStrategyHint();
+        setDefaultDates();
+        window.addEventListener("resize", () => {
+            if (compareChart) {
+                compareChart.resize();
+            }
+            if (capitalChart) {
+                capitalChart.resize();
+            }
+        });
+        });
+    </script>
+{% endblock %}

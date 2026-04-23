@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>测试页面</title>
+    <style>
+        body {
+            font-family: "Microsoft YaHei", "PingFang SC", sans-serif;
+            background-color: #0d1117;
+            color: #e6edf3;
+            padding: 20px;
+        }
+        .test-div {
+            background: #161b22;
+            padding: 20px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+        }
+        button {
+            background: #388bfd;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 6px;
+            cursor: pointer;
+        }
+    </style>
+</head>
+<body>
+    <div class="test-div">
+        <h1>测试页面</h1>
+        <p>这是一个测试页面，用于检查JavaScript代码是否正常执行。</p>
+        <button id="test-btn">点击测试</button>
+        <div id="test-result"></div>
+    </div>
+    <script>
+        console.log('测试页面加载完成');
+        
+        // 测试函数
+        function testFunction() {
+            console.log('测试函数执行');
+            document.getElementById('test-result').textContent = 'JavaScript测试成功！';
+        }
+        
+        // 为按钮添加点击事件监听器
+        document.getElementById('test-btn').addEventListener('click', testFunction);
+        
+        // 页面加载完成后执行
+        window.addEventListener('load', function() {
+            console.log('页面加载完成，执行初始化');
+            document.getElementById('test-result').textContent = '页面加载完成，JavaScript代码正常执行';
+        });
+    </script>
+</body>
+</html>

@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>测试资金流向API</title>
+</head>
+<body>
+    <h1>测试资金流向API</h1>
+    <div id="result"></div>
+    <div id="time"></div>
+    
+    <script>
+        function testFundFlowAPI() {
+            console.log('开始测试API...');
+            fetch('http://127.0.0.1:5000/api/fund_flow')
+                .then(function(response) {
+                    console.log('Response status:', response.status);
+                    return response.json();
+                })
+                .then(function(data) {
+                    console.log('API返回数据:', data);
+                    document.getElementById('result').innerHTML = JSON.stringify(data, null, 2);
+                    
+                    // 更新时间
+                    var now = new Date();
+                    var hours = now.getHours().toString();
+                    var minutes = now.getMinutes().toString();
+                    var seconds = now.getSeconds().toString();
+                    if (hours.length === 1) hours = '0' + hours;
+                    if (minutes.length === 1) minutes = '0' + minutes;
+                    if (seconds.length === 1) seconds = '0' + seconds;
+                    document.getElementById('time').innerHTML = '更新时间: ' + hours + ':' + minutes + ':' + seconds;
+                })
+                .catch(function(error) {
+                    console.error('获取数据失败:', error);
+                    document.getElementById('result').innerHTML = '错误: ' + error.message;
+                });
+        }
+        
+        // 初始化测试
+        testFundFlowAPI();
+        
+        // 每5秒测试一次
+        setInterval(testFundFlowAPI, 5000);
+    </script>
+</body>
+</html>

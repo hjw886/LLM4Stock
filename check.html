@@ -1,0 +1,860 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>股票趋势预测 - 股票分析系统</title>
+    <script src="https://cdn.bootcdn.net/ajax/libs/echarts/5.4.3/echarts.min.js"></script>
+    <link rel="stylesheet" href="/static/responsive.css">
+    <script src="/static/mobile-nav.js"></script>
+    <script src="/static/page-transition.js"></script>
+    <script src="/static/preload.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: "Microsoft YaHei", "PingFang SC", sans-serif;
+            background-color: #0d1117;
+            color: #e6edf3;
+        }
+        .container { display: flex; min-height: 100vh; }
+        .sidebar {
+            width: 220px;
+            background: linear-gradient(180deg, #161b22 0%, #0d1117 100%);
+            border-right: 1px solid #30363d;
+            padding: 20px 0;
+            position: fixed;
+            height: 100vh;
+            overflow-y: auto;
+        }
+        .sidebar h1 {
+            font-size: 18px;
+            padding: 0 20px 20px;
+            border-bottom: 1px solid #30363d;
+            margin-bottom: 20px;
+            color: #58a6ff;
+        }
+        .sidebar-nav { list-style: none; }
+        .sidebar-nav li { margin: 4px 12px; }
+        .sidebar-nav a {
+            color: #8b949e;
+            text-decoration: none;
+            display: block;
+            padding: 10px 16px;
+            border-radius: 6px;
+            transition: all 0.2s;
+            font-size: 14px;
+        }
+        .sidebar-nav a:hover { background-color: #21262d; color: #e6edf3; }
+        .sidebar-nav a.active { background-color: #388bfd; color: white; }
+        .main-content {
+            margin-left: 220px;
+            flex: 1;
+            padding: 24px;
+            background-color: #0d1117;
+        }
+        .page-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 24px;
+            padding-bottom: 16px;
+            border-bottom: 1px solid #30363d;
+        }
+        .page-header h2 { font-size: 24px; font-weight: 600; color: #e6edf3; }
+        .update-info {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+            font-size: 13px;
+            color: #8b949e;
+        }
+        .update-info .time { background: #21262d; padding: 6px 12px; border-radius: 6px; }
+
+        /* ========== 控制面板 ========== */
+        .control-panel {
+            background: #161b22;
+            border: 1px solid #30363d;
+            border-radius: 12px;
+            overflow: hidden;
+            margin-bottom: 24px;
+        }
+        .panel-header {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 16px 24px;
+            background: #21262d;
+            border-bottom: 1px solid #30363d;
+        }
+        .panel-header-icon { font-size: 18px; }
+        .panel-header-title { font-size: 16px; font-weight: 600; color: #e6edf3; }
+
+        /* 搜索行 */
+        .search-row {
+            display: flex;
+            align-items: stretch;
+            border-bottom: 1px solid #21262d;
+            background: #0d1117;
+        }
+        .search-box {
+            flex: 1;
+            position: relative;
+            border-right: 1px solid #30363d;
+        }
+        .search-box input {
+            width: 100%;
+            background: transparent;
+            border: none;
+            padding: 14px 16px;
+            color: #e6edf3;
+            font-size: 15px;
+        }
+        .search-box input:focus { outline: none; }
+        .search-box input::placeholder { color: #484e55; }
+
+        /* 搜索下拉 */
+        .search-dropdown {
+            position: absolute;
+            top: 100%;
+            left: 0;
+            right: 0;
+            background: #21262d;
+            border: 1px solid #30363d;
+            border-radius: 0 0 8px 8px;
+            max-height: 280px;
+            overflow-y: auto;
+            z-index: 1000;
+            display: none;
+            box-shadow: 0 8px 24px rgba(0,0,0,0.4);
+        }
+        .search-dropdown-item {
+            padding: 10px 16px;
+            cursor: pointer;
+            transition: background 0.15s;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+        .search-dropdown-item:hover { background: #30363d; }
+        .search-dropdown-item .code { color: #388bfd; font-weight: 600; font-family: "SF Mono", Consolas, monospace; font-size: 14px; min-width: 70px; }
+        .search-dropdown-item .name { color: #e6edf3; font-size: 14px; }
+
+        /* 开始预测按钮 */
+        .predict-btn {
+            background: linear-gradient(135deg, #388bfd 0%, #2f70e6 100%);
+            color: white;
+            border: none;
+            padding: 0 32px;
+            font-size: 15px;
+            cursor: pointer;
+            transition: all 0.2s;
+            font-weight: 600;
+            white-space: nowrap;
+            letter-spacing: 0.5px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            flex-shrink: 0;
+        }
+        .predict-btn:hover { background: linear-gradient(135deg, #4c9aff 0%, #388bfd 100%); }
+        .predict-btn:disabled { background: #30363d; color: #8b949e; cursor: not-allowed; }
+
+        /* 参数配置行 */
+        .params-row {
+            display: grid;
+            grid-template-columns: 120px 120px 100px 1fr;
+            gap: 16px;
+            padding: 16px 24px;
+            align-items: end;
+        }
+        .param-item { display: flex; flex-direction: column; gap: 6px; }
+        .param-item label { font-size: 12px; color: #8b949e; font-weight: 500; }
+        .param-item input, .param-item select {
+            background: #0d1117;
+            border: 1px solid #30363d;
+            border-radius: 6px;
+            padding: 8px 10px;
+            color: #e6edf3;
+            font-size: 13px;
+            width: 100%;
+        }
+        .param-item input:focus, .param-item select:focus { outline: none; border-color: #388bfd; }
+        /* 技术因子 */
+        .factors-item { display: flex; flex-direction: column; gap: 6px; }
+        .factors-item label { font-size: 12px; color: #8b949e; font-weight: 500; }
+        .factors-grid {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px 14px;
+        }
+        .factor-chip {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            font-size: 12px;
+            color: #e6edf3;
+            cursor: pointer;
+            user-select: none;
+        }
+        .factor-chip input { accent-color: #388bfd; }
+
+        /* ========== 占位提示（预测前） ========== */
+        .placeholder-section {
+            background: #161b22;
+            border: 1px solid #30363d;
+            border-radius: 12px;
+            padding: 80px 20px;
+            text-align: center;
+        }
+        .placeholder-icon { font-size: 56px; margin-bottom: 20px; opacity: 0.8; }
+        .placeholder-title { font-size: 20px; color: #e6edf3; margin-bottom: 10px; font-weight: 500; }
+        .placeholder-desc { font-size: 14px; color: #8b949e; line-height: 1.8; max-width: 480px; margin: 0 auto; }
+
+        /* ========== 预测结果区域（预测后才显示） ========== */
+        .result-area { display: none; }
+
+        /* 结果卡片 */
+        .prediction-result {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 16px;
+            margin-bottom: 24px;
+        }
+        .result-card {
+            background: #161b22;
+            border: 1px solid #30363d;
+            border-radius: 8px;
+            padding: 20px;
+            text-align: center;
+            transition: border-color 0.2s;
+        }
+        .result-card:hover { border-color: #388bfd; }
+        .result-card .label { font-size: 13px; color: #8b949e; margin-bottom: 8px; }
+        .result-card .value {
+            font-size: 22px;
+            font-weight: 600;
+            font-family: "SF Mono", Consolas, monospace;
+        }
+        .result-card .value.up { color: #f85149; }
+        .result-card .value.down { color: #3fb950; }
+        .result-card .sub { font-size: 12px; color: #8b949e; margin-top: 4px; }
+
+        /* 图表区域 */
+        .chart-section {
+            background: #161b22;
+            border: 1px solid #30363d;
+            border-radius: 8px;
+            overflow: hidden;
+            margin-bottom: 24px;
+        }
+        .chart-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 16px 20px;
+            border-bottom: 1px solid #30363d;
+            background: #21262d;
+        }
+        .chart-header h3 { font-size: 16px; font-weight: 600; }
+        .chart-container { padding: 20px; position: relative; }
+        #main-chart { width: 100%; height: 500px; }
+        #rsi-chart { width: 100%; height: 200px; }
+        #macd-chart { width: 100%; height: 200px; }
+        .stock-info {
+            display: flex;
+            gap: 16px;
+            padding: 16px 20px;
+            background: #21262d;
+            border-top: 1px solid #30363d;
+            flex-wrap: wrap;
+        }
+        .info-item { display: flex; flex-direction: column; gap: 4px; }
+        .info-item .label { font-size: 12px; color: #8b949e; }
+        .info-item .value { font-size: 14px; font-weight: 500; font-family: "SF Mono", Consolas, monospace; }
+
+        /* 分析报告 */
+        .report-section {
+            background: #161b22;
+            border: 1px solid #30363d;
+            border-radius: 8px;
+            overflow: hidden;
+            margin-bottom: 24px;
+        }
+        .report-header {
+            padding: 16px 20px;
+            border-bottom: 1px solid #30363d;
+            background: #21262d;
+        }
+        .report-header h3 { font-size: 16px; font-weight: 600; }
+        .report-body {
+            padding: 24px;
+            background: white;
+            color: #333;
+        }
+
+        /* 侧边栏 */
+        .logout-btn {
+            position: absolute;
+            bottom: 20px;
+            left: 20px;
+            right: 20px;
+            background: #21262d;
+            color: #8b949e;
+            border: 1px solid #30363d;
+            padding: 10px;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: all 0.2s;
+            font-size: 14px;
+        }
+        .logout-btn:hover { background: #30363d; color: #e6edf3; }
+
+        /* 加载遮罩 */
+        .loading-overlay {
+            display: none;
+            position: fixed;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(13,17,23,0.7);
+            z-index: 2000;
+            justify-content: center;
+            align-items: center;
+        }
+        .loading-overlay.active { display: flex; }
+        .loading-box {
+            background: #161b22;
+            border: 1px solid #30363d;
+            border-radius: 12px;
+            padding: 32px 48px;
+            text-align: center;
+        }
+        .loading-spinner {
+            width: 40px; height: 40px;
+            border: 3px solid #30363d;
+            border-top: 3px solid #388bfd;
+            border-radius: 50%;
+            animation: spin 0.8s linear infinite;
+            margin: 0 auto 16px;
+        }
+        @keyframes spin { to { transform: rotate(360deg); } }
+        .loading-text { color: #8b949e; font-size: 14px; }
+    </style>
+</head>
+<body>
+    <div class="loading-overlay" id="loading-overlay">
+        <div class="loading-box">
+            <div class="loading-spinner"></div>
+            <div class="loading-text" id="loading-text">正在分析中，请稍候...</div>
+        </div>
+    </div>
+    <div class="container">
+        <div class="sidebar">
+            <h1>📈 Stock-Analysis</h1>
+            <ul class="sidebar-nav">
+                <li><a href="/">首页</a></li>
+                <li><a href="/market_analysis">大盘指数行情</a></li>
+                <li><a href="/stock_prediction" class="active">股票趋势预测</a></li>
+                <li><a href="/fund_flow">大盘资金流向</a></li>
+                <li><a href="/fundamental_analysis">市场基本面</a></li>
+                <li><a href="/top_holders">龙虎榜热股排名</a></li>
+                <li><a href="/stock_quant_analysis">量化分析</a></li>
+            </ul>
+            <form action="/logout" method="GET">
+                <button type="submit" class="logout-btn">退出登录</button>
+            </form>
+        </div>
+
+        <div class="main-content">
+            <div class="page-header">
+                <h2>股票趋势预测</h2>
+                <div class="update-info">
+                    <span>数据更新时间</span>
+                    <span class="time" id="update-time">加载中...</span>
+                </div>
+            </div>
+
+            <!-- ===== 控制面板 ===== -->
+            <div class="control-panel">
+                <div class="panel-header">
+                    <span class="panel-header-icon">📊</span>
+                    <span class="panel-header-title">股票趋势预测</span>
+                </div>
+
+                <!-- 搜索行 -->
+                <div class="search-row">
+                    <div class="search-box">
+                        <input type="text" id="stock-search" value="002518" placeholder="输入股票代码，如 000001、002518" autocomplete="off">
+                        <div class="search-dropdown" id="search-dropdown"></div>
+                    </div>
+                    <button class="predict-btn" id="predict-btn">
+                        ▶ 开始预测
+                    </button>
+                </div>
+
+                <!-- 参数配置行 -->
+                <div class="params-row">
+                    <div class="param-item">
+                        <label>预测天数</label>
+                        <input type="number" id="param-time-window" value="30" min="1" max="90">
+                    </div>
+                    <div class="param-item">
+                        <label>历史天数</label>
+                        <input type="number" id="param-history-days" value="120" min="30" max="500">
+                    </div>
+                    <div class="param-item">
+                        <label>时间尺度</label>
+                        <select id="param-time-scale">
+                            <option value="day" selected>日线</option>
+                            <option value="week">周线</option>
+                            <option value="month">月线</option>
+                        </select>
+                    </div>
+                    <div class="factors-item">
+                        <label>技术因子</label>
+                        <div class="factors-grid">
+                            <label class="factor-chip"><input type="checkbox" value="ma" checked> MA均线</label>
+                            <label class="factor-chip"><input type="checkbox" value="macd" checked> MACD</label>
+                            <label class="factor-chip"><input type="checkbox" value="rsi" checked> RSI</label>
+                            <label class="factor-chip"><input type="checkbox" value="boll" checked> 布林带</label>
+                            <label class="factor-chip"><input type="checkbox" value="kdj"> KDJ</label>
+                            <label class="factor-chip"><input type="checkbox" value="volume"> 成交量</label>
+                            <label class="factor-chip"><input type="checkbox" value="volatility"> 波动率</label>
+                            <label class="factor-chip"><input type="checkbox" value="momentum"> 动量</label>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 占位提示（预测前显示） -->
+            <div class="placeholder-section" id="placeholder-section">
+                <div class="placeholder-icon">📈</div>
+                <div class="placeholder-title">点击「开始预测」查看股票趋势</div>
+                <div class="placeholder-desc">
+                    输入股票代码，配置预测参数后点击开始预测，系统将综合技术指标与量化模型为您生成趋势预测和专业投资分析报告
+                </div>
+            </div>
+
+            <!-- ===== 预测结果区域（点击预测后才显示） ===== -->
+            <div class="result-area" id="result-area">
+
+                <!-- 结果卡片 -->
+                <div class="prediction-result" id="prediction-result">
+                    <div class="result-card">
+                        <div class="label">当前价格</div>
+                        <div class="value" id="current-price">--</div>
+                    </div>
+                    <div class="result-card">
+                        <div class="label">预测目标价</div>
+                        <div class="value" id="predict-price">--</div>
+                    </div>
+                    <div class="result-card">
+                        <div class="label">预期收益</div>
+                        <div class="value" id="predict-change">--</div>
+                    </div>
+                    <div class="result-card">
+                        <div class="label">预测区间</div>
+                        <div class="value" id="predict-range">--</div>
+                        <div class="sub" id="predict-range-sub"></div>
+                    </div>
+                    <div class="result-card">
+                        <div class="label">预测周期</div>
+                        <div class="value" id="predict-period">--</div>
+                    </div>
+                    <div class="result-card">
+                        <div class="label">投资评级</div>
+                        <div class="value" id="rating">--</div>
+                    </div>
+                </div>
+
+                <!-- K线图表 -->
+                <div class="chart-section">
+                    <div class="chart-header">
+                        <h3 id="chart-title">股票走势与预测</h3>
+                    </div>
+                    <div class="chart-container">
+                        <div id="main-chart"></div>
+                    </div>
+                    <div class="chart-container" id="rsi-container" style="display:none; padding-top:0;">
+                        <div style="font-size:13px; color:#8b949e; margin-bottom:8px;">RSI 相对强弱指标</div>
+                        <div id="rsi-chart"></div>
+                    </div>
+                    <div class="chart-container" id="macd-container" style="display:none; padding-top:0;">
+                        <div style="font-size:13px; color:#8b949e; margin-bottom:8px;">MACD 指数平滑异同移动平均线</div>
+                        <div id="macd-chart"></div>
+                    </div>
+                    <div class="stock-info" id="stock-info">
+                        <div class="info-item"><div class="label">股票代码</div><div class="value" id="info-code">--</div></div>
+                        <div class="info-item"><div class="label">股票名称</div><div class="value" id="info-name">--</div></div>
+                        <div class="info-item"><div class="label">开盘价</div><div class="value" id="info-open">--</div></div>
+                        <div class="info-item"><div class="label">最高价</div><div class="value" id="info-high">--</div></div>
+                        <div class="info-item"><div class="label">最低价</div><div class="value" id="info-low">--</div></div>
+                        <div class="info-item"><div class="label">收盘价</div><div class="value" id="info-close">--</div></div>
+                        <div class="info-item"><div class="label">MA5</div><div class="value" id="info-ma5">--</div></div>
+                        <div class="info-item"><div class="label">MA10</div><div class="value" id="info-ma10">--</div></div>
+                        <div class="info-item"><div class="label">MA20</div><div class="value" id="info-ma20">--</div></div>
+                        <div class="info-item"><div class="label">RSI</div><div class="value" id="info-rsi">--</div></div>
+                        <div class="info-item"><div class="label">MACD</div><div class="value" id="info-macd">--</div></div>
+                    </div>
+                </div>
+
+                <!-- 专业分析报告 -->
+                <div class="report-section" id="report-section" style="display:none;">
+                    <div class="report-header">
+                        <h3>📊 专业投资分析报告</h3>
+                    </div>
+                    <div class="report-body" id="report-body"></div>
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <script>
+        let mainChart = null;
+        let rsiChart = null;
+        let macdChart = null;
+
+        // ========== 获取搜索框中的股票代码 ==========
+        function getStockCode() {
+            const input = document.getElementById('stock-search').value.trim();
+            // 如果是6位数字，直接当股票代码
+            if (/^\d{6}$/.test(input)) return input;
+            // 其他情况尝试提取数字
+            const match = input.match(/(\d{6})/);
+            return match ? match[1] : input;
+        }
+
+        // ========== 获取选中的技术因子 ==========
+        function getSelectedFactors() {
+            return Array.from(document.querySelectorAll('.factor-chip input:checked')).map(cb => cb.value);
+        }
+
+        // ========== 搜索股票 ==========
+        async function searchStocks(query) {
+            try {
+                const response = await fetch(`/api/search_stocks?q=${encodeURIComponent(query)}`);
+                return await response.json();
+            } catch (error) {
+                console.error('搜索股票失败:', error);
+                return [];
+            }
+        }
+
+        // ========== 获取预测数据 ==========
+        async function fetchPredictionData(code) {
+            try {
+                const timeWindow = parseInt(document.getElementById('param-time-window').value) || 30;
+                const historyDays = parseInt(document.getElementById('param-history-days').value) || 120;
+                const timeScale = document.getElementById('param-time-scale').value;
+                const factors = getSelectedFactors();
+
+                const response = await fetch('/api/predict', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        stock_code: code,
+                        time_scale: timeScale,
+                        time_window: timeWindow,
+                        history_days: historyDays,
+                        factors: factors.length > 0 ? factors : ['ma', 'macd', 'rsi', 'boll']
+                    })
+                });
+                const data = await response.json();
+                if (data.success) return data.data;
+                throw new Error(data.error || '预测失败');
+            } catch (error) {
+                console.error('获取预测数据失败:', error);
+                alert('预测失败: ' + error.message);
+                return null;
+            }
+        }
+
+        // ========== 渲染主图表 ==========
+        function updateChart(predData) {
+            const mainChartDiv = document.getElementById('main-chart');
+
+            // 销毁旧图表，确保容器干净
+            if (mainChart) {
+                mainChart.dispose();
+                mainChart = null;
+            }
+            mainChart = echarts.init(mainChartDiv);
+
+            const history = predData.historical_data || [];
+            const predictions = predData.predictions || [];
+            const predDates = predData.prediction_dates || [];
+
+            const dates = history.map(item => item.Date);
+            const closes = history.map(item => parseFloat(item.Close));
+            const opens = history.map(item => parseFloat(item.Open));
+            const highs = history.map(item => parseFloat(item.High));
+            const lows = history.map(item => parseFloat(item.Low));
+
+            const ma5 = history.map(item => item.MA5 ? parseFloat(item.MA5) : null);
+            const ma10 = history.map(item => item.MA10 ? parseFloat(item.MA10) : null);
+            const ma20 = history.map(item => item.MA20 ? parseFloat(item.MA20) : null);
+            const bbUpper = history.map(item => item.BB_Upper ? parseFloat(item.BB_Upper) : null);
+            const bbMiddle = history.map(item => item.BB_Middle ? parseFloat(item.BB_Middle) : null);
+            const bbLower = history.map(item => item.BB_Lower ? parseFloat(item.BB_Lower) : null);
+
+            const predDateLabels = predDates.length > 0 ? predDates : predictions.map((_, i) => `预测${i + 1}天`);
+            const allDates = [...dates, ...predDateLabels];
+
+            const series = [];
+            series.push({
+                name: 'K线', type: 'candlestick',
+                data: history.map((item, i) => [opens[i], closes[i], lows[i], highs[i]]),
+                itemStyle: { color: '#f85149', color0: '#3fb950', borderColor: '#f85149', borderColor0: '#3fb950' }
+            });
+            if (ma5.some(v => v !== null)) series.push({ name: 'MA5', type: 'line', data: [...ma5, ...new Array(predictions.length).fill(null)], smooth: true, symbol: 'none', lineStyle: { width: 1, color: '#ffd54f' } });
+            if (ma10.some(v => v !== null)) series.push({ name: 'MA10', type: 'line', data: [...ma10, ...new Array(predictions.length).fill(null)], smooth: true, symbol: 'none', lineStyle: { width: 1, color: '#4fc3f7' } });
+            if (ma20.some(v => v !== null)) series.push({ name: 'MA20', type: 'line', data: [...ma20, ...new Array(predictions.length).fill(null)], smooth: true, symbol: 'none', lineStyle: { width: 1, color: '#e040fb' } });
+            if (bbUpper.some(v => v !== null)) {
+                series.push({ name: '布林上轨', type: 'line', data: [...bbUpper, ...new Array(predictions.length).fill(null)], smooth: true, symbol: 'none', lineStyle: { width: 1, color: 'rgba(255,152,0,0.5)', type: 'dashed' } });
+                series.push({ name: '布林中轨', type: 'line', data: [...bbMiddle, ...new Array(predictions.length).fill(null)], smooth: true, symbol: 'none', lineStyle: { width: 1, color: 'rgba(255,152,0,0.8)' } });
+                series.push({ name: '布林下轨', type: 'line', data: [...bbLower, ...new Array(predictions.length).fill(null)], smooth: true, symbol: 'none', lineStyle: { width: 1, color: 'rgba(255,152,0,0.5)', type: 'dashed' } });
+            }
+
+            const lastClose = closes[closes.length - 1];
+            const predLineData = new Array(closes.length - 1).fill(null);
+            predLineData.push(lastClose);
+            predLineData.push(...predictions);
+            series.push({
+                name: '预测价格', type: 'line', data: predLineData,
+                smooth: true, symbol: 'circle', symbolSize: 4,
+                lineStyle: { width: 2.5, color: '#f85149', type: 'dashed' },
+                itemStyle: { color: '#f85149' },
+                areaStyle: { color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [{ offset: 0, color: 'rgba(248,81,73,0.15)' }, { offset: 1, color: 'rgba(248,81,73,0)' }]) }
+            });
+
+            const option = {
+                backgroundColor: 'transparent', animation: false,
+                tooltip: { trigger: 'axis', backgroundColor: '#21262d', borderColor: '#30363d', textStyle: { color: '#e6edf3', fontSize: 12 }, axisPointer: { type: 'cross', crossStyle: { color: '#484e55' } } },
+                legend: { data: series.map(s => s.name), top: 5, textStyle: { color: '#8b949e', fontSize: 11 }, type: 'scroll', pageTextStyle: { color: '#8b949e' } },
+                grid: { left: '8%', right: '3%', top: '12%', bottom: '8%' },
+                dataZoom: [
+                    { type: 'inside', start: Math.max(0, 100 - 60 / allDates.length * 100), end: 100 },
+                    { type: 'slider', start: Math.max(0, 100 - 60 / allDates.length * 100), end: 100, height: 20, bottom: 5, borderColor: '#30363d', fillerColor: 'rgba(56,139,253,0.2)', handleStyle: { color: '#388bfd' }, textStyle: { color: '#8b949e' } }
+                ],
+                xAxis: { type: 'category', data: allDates, axisLine: { lineStyle: { color: '#30363d' } }, axisLabel: { color: '#8b949e', fontSize: 11, rotate: allDates.length > 60 ? 30 : 0 } },
+                yAxis: { type: 'value', scale: true, axisLine: { lineStyle: { color: '#30363d' } }, axisLabel: { color: '#8b949e', fontSize: 11 }, splitLine: { lineStyle: { color: '#21262d' } } },
+                series: series
+            };
+            mainChart.setOption(option, true);
+
+            // 延迟resize确保容器可见后图表尺寸正确
+            setTimeout(() => mainChart.resize(), 200);
+
+            // RSI副图
+            const rsiData = history.map(item => item.RSI ? parseFloat(item.RSI) : null);
+            if (rsiData.some(v => v !== null)) {
+                document.getElementById('rsi-container').style.display = 'block';
+                if (rsiChart) { rsiChart.dispose(); rsiChart = null; }
+                rsiChart = echarts.init(document.getElementById('rsi-chart'));
+                rsiChart.setOption({
+                    backgroundColor: 'transparent', animation: false,
+                    tooltip: { trigger: 'axis', backgroundColor: '#21262d', borderColor: '#30363d', textStyle: { color: '#e6edf3' } },
+                    grid: { left: '8%', right: '3%', top: '10%', bottom: '15%' },
+                    xAxis: { type: 'category', data: dates, axisLine: { lineStyle: { color: '#30363d' } }, axisLabel: { color: '#8b949e', fontSize: 11 } },
+                    yAxis: { type: 'value', min: 0, max: 100, axisLine: { lineStyle: { color: '#30363d' } }, axisLabel: { color: '#8b949e' }, splitLine: { lineStyle: { color: '#21262d' } } },
+                    series: [{ name: 'RSI', type: 'line', data: rsiData, smooth: true, symbol: 'none', lineStyle: { width: 1.5, color: '#ab47bc' }, markLine: { silent: true, lineStyle: { color: '#8b949e', type: 'dashed', width: 1 }, data: [{ yAxis: 70, label: { formatter: '超买 70', color: '#f85149', fontSize: 10 } }, { yAxis: 30, label: { formatter: '超卖 30', color: '#3fb950', fontSize: 10 } }] }, areaStyle: { color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [{ offset: 0, color: 'rgba(171,71,188,0.15)' }, { offset: 1, color: 'rgba(171,71,188,0)' }]) } }]
+                }, true);
+                setTimeout(() => rsiChart.resize(), 250);
+            } else {
+                document.getElementById('rsi-container').style.display = 'none';
+            }
+
+            // MACD副图
+            const macdData = history.map(item => item.MACD ? parseFloat(item.MACD) : null);
+            const macdSignalData = history.map(item => item.MACD_Signal ? parseFloat(item.MACD_Signal) : null);
+            if (macdData.some(v => v !== null)) {
+                document.getElementById('macd-container').style.display = 'block';
+                if (macdChart) { macdChart.dispose(); macdChart = null; }
+                macdChart = echarts.init(document.getElementById('macd-chart'));
+                const macdHistData = macdData.map((v, i) => (v !== null && macdSignalData[i] !== null) ? (v - macdSignalData[i]) * 2 : null);
+                macdChart.setOption({
+                    backgroundColor: 'transparent', animation: false,
+                    tooltip: { trigger: 'axis', backgroundColor: '#21262d', borderColor: '#30363d', textStyle: { color: '#e6edf3' } },
+                    grid: { left: '8%', right: '3%', top: '10%', bottom: '15%' },
+                    xAxis: { type: 'category', data: dates, axisLine: { lineStyle: { color: '#30363d' } }, axisLabel: { color: '#8b949e', fontSize: 11 } },
+                    yAxis: { type: 'value', scale: true, axisLine: { lineStyle: { color: '#30363d' } }, axisLabel: { color: '#8b949e' }, splitLine: { lineStyle: { color: '#21262d' } } },
+                    series: [
+                        { name: 'DIF', type: 'line', data: macdData, smooth: true, symbol: 'none', lineStyle: { width: 1.5, color: '#388bfd' } },
+                        { name: 'DEA', type: 'line', data: macdSignalData, smooth: true, symbol: 'none', lineStyle: { width: 1.5, color: '#f85149' } },
+                        { name: 'MACD柱', type: 'bar', data: macdHistData.map(v => v === null ? null : { value: v, itemStyle: { color: v >= 0 ? '#f85149' : '#3fb950' } }) }
+                    ]
+                }, true);
+                setTimeout(() => macdChart.resize(), 250);
+            } else {
+                document.getElementById('macd-container').style.display = 'none';
+            }
+        }
+
+        // ========== 评级计算 ==========
+        function calculateRating(changePct) {
+            if (changePct > 5) return { text: '强烈推荐', color: '#f85149' };
+            if (changePct > 2) return { text: '推荐', color: '#3fb950' };
+            if (changePct >= -2) return { text: '中性', color: '#d29922' };
+            if (changePct >= -5) return { text: '谨慎', color: '#db6d28' };
+            return { text: '回避', color: '#f85149' };
+        }
+
+        // ========== 更新结果卡片 ==========
+        function updatePredictionResult(predData) {
+            const history = predData.historical_data || [];
+            const predictions = predData.predictions || [];
+            const lastData = history[history.length - 1];
+            const currentPrice = parseFloat(lastData.Close);
+            const predictPrice = predictions[predictions.length - 1] || currentPrice;
+            const change = ((predictPrice - currentPrice) / currentPrice * 100);
+            const maxPred = predictions.length > 0 ? Math.max(...predictions) : currentPrice;
+            const minPred = predictions.length > 0 ? Math.min(...predictions) : currentPrice;
+
+            document.getElementById('current-price').textContent = currentPrice.toFixed(2);
+            document.getElementById('current-price').className = `value ${change >= 0 ? 'up' : 'down'}`;
+            document.getElementById('predict-price').textContent = predictPrice.toFixed(2);
+            document.getElementById('predict-price').className = `value ${predictPrice >= currentPrice ? 'up' : 'down'}`;
+            const changeEl = document.getElementById('predict-change');
+            changeEl.textContent = `${change >= 0 ? '+' : ''}${change.toFixed(2)}%`;
+            changeEl.className = `value ${change >= 0 ? 'up' : 'down'}`;
+            document.getElementById('predict-range').textContent = `${minPred.toFixed(2)} ~ ${maxPred.toFixed(2)}`;
+            document.getElementById('predict-range-sub').textContent = '元';
+            document.getElementById('predict-period').textContent = `${predictions.length}个交易日`;
+            const rating = calculateRating(change);
+            document.getElementById('rating').innerHTML = `<span style="color:${rating.color}">${rating.text}</span>`;
+
+            // 股票信息
+            document.getElementById('info-code').textContent = predData.stock_code || getStockCode();
+            document.getElementById('info-name').textContent = predData.stock_name || '';
+            document.getElementById('info-open').textContent = parseFloat(lastData.Open).toFixed(2);
+            document.getElementById('info-high').textContent = parseFloat(lastData.High).toFixed(2);
+            document.getElementById('info-low').textContent = parseFloat(lastData.Low).toFixed(2);
+            document.getElementById('info-close').textContent = parseFloat(lastData.Close).toFixed(2);
+            document.getElementById('info-ma5').textContent = lastData.MA5 ? parseFloat(lastData.MA5).toFixed(2) : '--';
+            document.getElementById('info-ma10').textContent = lastData.MA10 ? parseFloat(lastData.MA10).toFixed(2) : '--';
+            document.getElementById('info-ma20').textContent = lastData.MA20 ? parseFloat(lastData.MA20).toFixed(2) : '--';
+            document.getElementById('info-rsi').textContent = lastData.RSI ? parseFloat(lastData.RSI).toFixed(1) : '--';
+            document.getElementById('info-macd').textContent = lastData.MACD ? parseFloat(lastData.MACD).toFixed(4) : '--';
+        }
+
+        // ========== 更新分析报告 ==========
+        function updateReport(predData) {
+            const reportSection = document.getElementById('report-section');
+            if (!predData.prediction_reason) {
+                reportSection.style.display = 'none';
+                return;
+            }
+            reportSection.style.display = 'block';
+            document.getElementById('report-body').innerHTML = predData.prediction_reason;
+        }
+
+        // ========== 搜索功能 ==========
+        let searchTimeout;
+        document.getElementById('stock-search').addEventListener('input', function(e) {
+            clearTimeout(searchTimeout);
+            const query = e.target.value.trim();
+            if (query.length < 2) {
+                document.getElementById('search-dropdown').style.display = 'none';
+                return;
+            }
+            searchTimeout = setTimeout(async () => {
+                const results = await searchStocks(query);
+                const dropdown = document.getElementById('search-dropdown');
+                if (results.length > 0) {
+                    dropdown.innerHTML = results.map(stock => `
+                        <div class="search-dropdown-item" data-code="${stock.code}" data-name="${stock.name}">
+                            <span class="code">${stock.code}</span>
+                            <span class="name">${stock.name}</span>
+                        </div>
+                    `).join('');
+                    dropdown.style.display = 'block';
+                    dropdown.querySelectorAll('.search-dropdown-item').forEach(item => {
+                        item.addEventListener('click', function() {
+                            const code = this.dataset.code;
+                            const name = this.dataset.name;
+                            // 直接把代码填入搜索框
+                            document.getElementById('stock-search').value = code;
+                            dropdown.style.display = 'none';
+                        });
+                    });
+                } else {
+                    dropdown.style.display = 'none';
+                }
+            }, 300);
+        });
+
+        // ========== 点击「开始预测」 ==========
+        document.getElementById('predict-btn').addEventListener('click', async function() {
+            const code = getStockCode();
+            if (!code || code.length < 1) {
+                alert('请输入股票代码');
+                return;
+            }
+
+            const btn = this;
+            btn.disabled = true;
+            btn.innerHTML = '⏳ 预测中...';
+
+            document.getElementById('loading-overlay').classList.add('active');
+
+            // 隐藏占位，显示结果区域
+            document.getElementById('placeholder-section').style.display = 'none';
+            const resultArea = document.getElementById('result-area');
+            resultArea.style.display = 'block';
+            document.getElementById('report-section').style.display = 'none';
+
+            try {
+                const data = await fetchPredictionData(code);
+                if (data) {
+                    updateChart(data);
+                    updatePredictionResult(data);
+                    updateReport(data);
+                    document.getElementById('chart-title').textContent = `${data.stock_name || code} 走势与预测`;
+                    // 把股票代码更新到搜索框（如果后端返回了更准确的代码）
+                    if (data.stock_code) {
+                        document.getElementById('stock-search').value = data.stock_code;
+                    }
+                } else {
+                    resultArea.style.display = 'none';
+                    document.getElementById('placeholder-section').style.display = 'block';
+                }
+            } catch (err) {
+                resultArea.style.display = 'none';
+                document.getElementById('placeholder-section').style.display = 'block';
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = '▶ 开始预测';
+                document.getElementById('loading-overlay').classList.remove('active');
+            }
+        });
+
+        // ========== 回车触发预测 ==========
+        document.getElementById('stock-search').addEventListener('keydown', function(e) {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                document.getElementById('predict-btn').click();
+            }
+        });
+
+        // ========== 窗口resize ==========
+        window.addEventListener('resize', function() {
+            if (mainChart) mainChart.resize();
+            if (rsiChart) rsiChart.resize();
+            if (macdChart) macdChart.resize();
+        });
+
+        // ========== 时间更新 ==========
+        setInterval(() => {
+            const now = new Date();
+            document.getElementById('update-time').textContent =
+                `${now.getHours().toString().padStart(2, '0')}:${now.getMinutes().toString().padStart(2, '0')}:${now.getSeconds().toString().padStart(2, '0')}`;
+        }, 1000);
+
+        // ========== 点击关闭搜索下拉 ==========
+        document.addEventListener('click', function(e) {
+            if (!e.target.closest('.search-box')) {
+                document.getElementById('search-dropdown').style.display = 'none';
+            }
+        });
+    </script>
+</body>
+</html>

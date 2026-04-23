@@ -1,0 +1,287 @@
+{% extends "base_dashboard.html" %}
+{% set active_page = "fundamental" %}
+
+{% block title %}市场基本面 - 量化投资驾驶舱{% endblock %}
+{% block page_title %}市场基本面{% endblock %}
+{% block page_subtitle %}用更高对比的配色和更清楚的估值分层，查看主要指数的 PE、PB 和历史分位，避免旧页面背景与字体打架。{% endblock %}
+
+{% block topbar_chips %}
+    <div class="live-chip">
+        <span>核心指标</span>
+        <strong>PE / PB / 历史分位</strong>
+    </div>
+{% endblock %}
+
+{% block hero %}
+    <section class="hero-panel">
+        <div class="hero-grid two">
+            <div>
+                <h2 class="hero-title">估值要能一眼看懂，才有参考价值。</h2>
+                <p class="hero-subtitle">
+                    这页重新梳理了颜色、对比度和信息结构。现在你可以先看各指数估值高低，再看历史分位，
+                    最后看解释卡片，快速判断市场处在便宜、正常还是偏贵区间。
+                </p>
+                <div class="hero-pill-row">
+                    <span class="hero-pill">高对比可读配色</span>
+                    <span class="hero-pill">PE / PB 分开展示</span>
+                    <span class="hero-pill">分位图表更直观</span>
+                    <span class="hero-pill">解释文案更明确</span>
+                </div>
+            </div>
+            <div class="hero-side">
+                <div class="glass-card">
+                    <div class="glass-label">最低估值方向</div>
+                    <div class="glass-value" id="fundHeroLow">读取中</div>
+                    <div class="glass-note" id="fundHeroLowNote">正在比较主要指数的估值水平。</div>
+                </div>
+                <div class="glass-card">
+                    <div class="glass-label">高位提醒</div>
+                    <div class="glass-value" id="fundHeroHigh">--</div>
+                    <div class="glass-note" id="fundHeroHighNote">分位越高，意味着相对历史越偏贵，但并不直接等于会下跌。</div>
+                </div>
+            </div>
+        </div>
+    </section>
+{% endblock %}
+
+{% block content %}
+    <section class="metric-grid four" id="fundamentalMetrics">
+        <div class="metric-card">
+            <div class="metric-label">最低 PE</div>
+            <div class="metric-value" id="metricLowestPE">--</div>
+            <div class="metric-note" id="metricLowestPENote">等待估值数据</div>
+        </div>
+        <div class="metric-card">
+            <div class="metric-label">最低 PB</div>
+            <div class="metric-value" id="metricLowestPB">--</div>
+            <div class="metric-note" id="metricLowestPBNote">等待估值数据</div>
+        </div>
+        <div class="metric-card">
+            <div class="metric-label">最高 PE 分位</div>
+            <div class="metric-value" id="metricHighestPEPct">--</div>
+            <div class="metric-note" id="metricHighestPEPctNote">等待分位数据</div>
+        </div>
+        <div class="metric-card">
+            <div class="metric-label">最高 PB 分位</div>
+            <div class="metric-value" id="metricHighestPBPct">--</div>
+            <div class="metric-note" id="metricHighestPBPctNote">等待分位数据</div>
+        </div>
+    </section>
+
+    <div class="split-grid" style="margin-top: 22px;">
+        <section class="section-card">
+            <div class="section-head">
+                <div>
+                    <h3 class="section-title">估值对比</h3>
+                    <p class="section-subtitle">直观看主要指数的 PE 与 PB 水平，不再把所有数据揉成难读文本。</p>
+                </div>
+            </div>
+            <div class="section-body">
+                <div id="valuationChart" class="chart-stage medium"></div>
+            </div>
+        </section>
+
+        <section class="section-card">
+            <div class="section-head">
+                <div>
+                    <h3 class="section-title">历史分位</h3>
+                    <p class="section-subtitle">分位越高，说明相对自身历史越偏高；越低，则相对更便宜。</p>
+                </div>
+            </div>
+            <div class="section-body">
+                <div id="percentileChart" class="chart-stage medium"></div>
+            </div>
+        </section>
+    </div>
+
+    <section class="section-card" style="margin-top: 22px;">
+        <div class="section-head">
+            <div>
+                <h3 class="section-title">估值速读</h3>
+                <p class="section-subtitle">按指数逐项拆解，让你知道“便宜 / 中性 / 偏贵”分别落在谁身上。</p>
+            </div>
+        </div>
+        <div class="section-body report-layout">
+            <div class="insight-grid" id="fundamentalInsightGrid">
+                <div class="loading-state">正在生成估值速读...</div>
+            </div>
+            <div class="report-grid" id="fundamentalReportGrid"></div>
+            <div class="status-note" id="fundamentalSummaryNote">分位是“相对历史位置”，不是短线涨跌预测。</div>
+        </div>
+    </section>
+{% endblock %}
+
+{% block extra_scripts %}
+    <script>
+        window.dashboardReady(() => {
+        const valuationChart = window.dashboardRegisterChart(echarts.init(document.getElementById("valuationChart")));
+        const percentileChart = window.dashboardRegisterChart(echarts.init(document.getElementById("percentileChart")));
+
+        function valuationTone(percentile) {
+            if (percentile >= 80) return { label: "偏高", className: "fall" };
+            if (percentile >= 55) return { label: "中性偏高", className: "neutral" };
+            if (percentile >= 35) return { label: "中性", className: "neutral" };
+            return { label: "相对偏低", className: "rise" };
+        }
+
+        function renderFundamental(payload) {
+            const entries = Object.entries(payload || {});
+            if (!entries.length) return;
+
+            const utils = window.dashboardUtils;
+            const lowestPE = [...entries].sort((a, b) => a[1].pe - b[1].pe)[0];
+            const lowestPB = [...entries].sort((a, b) => a[1].pb - b[1].pb)[0];
+            const highestPEPct = [...entries].sort((a, b) => b[1].pe_percentile - a[1].pe_percentile)[0];
+            const highestPBPct = [...entries].sort((a, b) => b[1].pb_percentile - a[1].pb_percentile)[0];
+
+            document.getElementById("fundHeroLow").textContent = lowestPE[0];
+            document.getElementById("fundHeroLowNote").textContent = `当前 PE ${utils.toNumber(lowestPE[1].pe)}，PB ${utils.toNumber(lowestPE[1].pb)}。`;
+            document.getElementById("fundHeroHigh").textContent = highestPEPct[0];
+            document.getElementById("fundHeroHighNote").textContent = `PE 分位 ${utils.toNumber(highestPEPct[1].pe_percentile, 1)}%，需要结合成长性一起看。`;
+
+            document.getElementById("metricLowestPE").textContent = `${utils.toNumber(lowestPE[1].pe)}`;
+            document.getElementById("metricLowestPE").className = "metric-value rise";
+            document.getElementById("metricLowestPENote").textContent = `${lowestPE[0]} 当前 PE 最低`;
+
+            document.getElementById("metricLowestPB").textContent = `${utils.toNumber(lowestPB[1].pb)}`;
+            document.getElementById("metricLowestPB").className = "metric-value rise";
+            document.getElementById("metricLowestPBNote").textContent = `${lowestPB[0]} 当前 PB 最低`;
+
+            document.getElementById("metricHighestPEPct").textContent = `${utils.toNumber(highestPEPct[1].pe_percentile, 1)}%`;
+            document.getElementById("metricHighestPEPct").className = "metric-value fall";
+            document.getElementById("metricHighestPEPctNote").textContent = `${highestPEPct[0]} 处于更高历史位置`;
+
+            document.getElementById("metricHighestPBPct").textContent = `${utils.toNumber(highestPBPct[1].pb_percentile, 1)}%`;
+            document.getElementById("metricHighestPBPct").className = "metric-value fall";
+            document.getElementById("metricHighestPBPctNote").textContent = `${highestPBPct[0]} 处于更高历史位置`;
+
+            valuationChart.setOption({
+                backgroundColor: "transparent",
+                tooltip: {
+                    trigger: "axis",
+                    backgroundColor: "rgba(8, 18, 32, 0.96)",
+                    borderColor: "rgba(73, 199, 255, 0.18)",
+                    textStyle: { color: "#eef4ff" }
+                },
+                legend: { top: 6, textStyle: { color: "#95a8c8" } },
+                grid: { left: 48, right: 20, top: 44, bottom: 36 },
+                xAxis: {
+                    type: "category",
+                    data: entries.map(([name]) => name),
+                    axisLabel: { color: "#95a8c8" },
+                    axisLine: { lineStyle: { color: "rgba(123, 148, 182, 0.2)" } }
+                },
+                yAxis: {
+                    type: "value",
+                    axisLabel: { color: "#6d84a7" },
+                    splitLine: { lineStyle: { color: "rgba(123, 148, 182, 0.08)" } }
+                },
+                series: [
+                    {
+                        name: "PE",
+                        type: "bar",
+                        barWidth: 18,
+                        data: entries.map(([, value]) => value.pe),
+                        itemStyle: { color: "#49c7ff" }
+                    },
+                    {
+                        name: "PB",
+                        type: "bar",
+                        barWidth: 18,
+                        data: entries.map(([, value]) => value.pb),
+                        itemStyle: { color: "#74f0c5" }
+                    }
+                ]
+            });
+
+            percentileChart.setOption({
+                backgroundColor: "transparent",
+                tooltip: {
+                    trigger: "axis",
+                    backgroundColor: "rgba(8, 18, 32, 0.96)",
+                    borderColor: "rgba(73, 199, 255, 0.18)",
+                    textStyle: { color: "#eef4ff" }
+                },
+                legend: { top: 6, textStyle: { color: "#95a8c8" } },
+                grid: { left: 48, right: 20, top: 44, bottom: 36 },
+                xAxis: {
+                    type: "value",
+                    max: 100,
+                    axisLabel: { color: "#6d84a7", formatter: value => `${value}%` },
+                    splitLine: { lineStyle: { color: "rgba(123, 148, 182, 0.08)" } }
+                },
+                yAxis: {
+                    type: "category",
+                    data: entries.map(([name]) => name),
+                    axisLabel: { color: "#95a8c8" }
+                },
+                series: [
+                    {
+                        name: "PE 分位",
+                        type: "bar",
+                        data: entries.map(([, value]) => value.pe_percentile),
+                        itemStyle: { color: "#ff6d5f" },
+                        barWidth: 14
+                    },
+                    {
+                        name: "PB 分位",
+                        type: "bar",
+                        data: entries.map(([, value]) => value.pb_percentile),
+                        itemStyle: { color: "#ffb156" },
+                        barWidth: 14
+                    }
+                ]
+            });
+
+            document.getElementById("fundamentalInsightGrid").innerHTML = entries.map(([name, value]) => {
+                const peTone = valuationTone(value.pe_percentile);
+                const pbTone = valuationTone(value.pb_percentile);
+                return `
+                    <div class="insight-card">
+                        <h4>${name}</h4>
+                        <strong>PE ${utils.toNumber(value.pe)} / PB ${utils.toNumber(value.pb)}</strong>
+                        <p>PE 分位 <span class="${peTone.className}">${utils.toNumber(value.pe_percentile, 1)}% · ${peTone.label}</span></p>
+                        <p>PB 分位 <span class="${pbTone.className}">${utils.toNumber(value.pb_percentile, 1)}% · ${pbTone.label}</span></p>
+                    </div>
+                `;
+            }).join("");
+
+            document.getElementById("fundamentalReportGrid").innerHTML = entries.map(([name, value]) => {
+                const peTone = valuationTone(value.pe_percentile);
+                const pbTone = valuationTone(value.pb_percentile);
+                return `
+                    <article class="report-card">
+                        <h4>${name}</h4>
+                        <div class="report-text">
+                            <p>${name} 当前 PE 为 <strong>${utils.toNumber(value.pe)}</strong>，PB 为 <strong>${utils.toNumber(value.pb)}</strong>。</p>
+                            <p>从历史位置看，PE 分位为 <span class="${peTone.className}">${utils.toNumber(value.pe_percentile, 1)}%</span>，PB 分位为 <span class="${pbTone.className}">${utils.toNumber(value.pb_percentile, 1)}%</span>。</p>
+                            <p>这意味着它在历史估值区间中处于“${peTone.label} / ${pbTone.label}”位置，适合作为市场温度判断，而不是单独用来做短线买卖结论。</p>
+                        </div>
+                    </article>
+                `;
+            }).join("");
+
+            document.getElementById("fundamentalSummaryNote").textContent =
+                `当前样本里，${lowestPE[0]} 的估值更低，${highestPEPct[0]} 的历史分位更高。` +
+                "分位可以帮助判断贵不贵，但真正做结论时仍要结合盈利能力、政策环境和风险偏好。";
+        }
+
+        async function loadFundamental() {
+            try {
+                const resp = await fetch("/api/fundamental_valuation");
+                const payload = await resp.json();
+                renderFundamental(payload);
+            } catch (error) {
+                console.error(error);
+                document.getElementById("fundamentalInsightGrid").innerHTML = `<div class="empty-state">基本面数据加载失败，请稍后重试。</div>`;
+            }
+        }
+
+        loadFundamental();
+        window.addEventListener("resize", () => {
+            valuationChart.resize();
+            percentileChart.resize();
+        });
+        });
+    </script>
+{% endblock %}

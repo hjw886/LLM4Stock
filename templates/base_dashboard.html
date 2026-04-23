@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}股票分析驾驶舱{% endblock %}</title>
+    <link rel="preconnect" href="https://cdn.bootcdn.net" crossorigin>
+    <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+    <style>
+        html,
+        body {
+            margin: 0;
+            min-height: 100%;
+            background: #08111f;
+            color: #eef4ff;
+        }
+    </style>
+    <script>
+        window.dashboardEChartsReady = new Promise((resolve, reject) => {
+            const sources = [
+                "https://cdn.bootcdn.net/ajax/libs/echarts/5.4.3/echarts.min.js",
+                "https://cdn.jsdelivr.net/npm/echarts@5.4.3/dist/echarts.min.js"
+            ];
+
+            function loadAt(index) {
+                if (index >= sources.length) {
+                    reject(new Error("ECharts load failed"));
+                    return;
+                }
+
+                const script = document.createElement("script");
+                script.src = sources[index];
+                script.async = true;
+                script.onload = () => {
+                    if (window.echarts) {
+                        resolve(window.echarts);
+                    } else {
+                        loadAt(index + 1);
+                    }
+                };
+                script.onerror = () => {
+                    script.remove();
+                    loadAt(index + 1);
+                };
+                document.head.appendChild(script);
+            }
+
+            loadAt(0);
+        });
+
+        window.dashboardReady = function (callback) {
+            window.dashboardEChartsReady
+                .then(() => {
+                    if (document.readyState === "loading") {
+                        document.addEventListener("DOMContentLoaded", callback, { once: true });
+                    } else {
+                        callback();
+                    }
+                })
+                .catch((error) => {
+                    console.error(error);
+                });
+        };
+
+        window.dashboardCharts = new Set();
+        window.dashboardChartObservers = new WeakMap();
+        window.dashboardResizeAllCharts = function () {
+            requestAnimationFrame(() => {
+                requestAnimationFrame(() => {
+                    window.dashboardCharts.forEach((chart) => {
+                        try {
+                            chart.resize();
+                        } catch (error) {
+                            console.error(error);
+                        }
+                    });
+                });
+            });
+        };
+
+        window.dashboardRegisterChart = function (chart) {
+            if (!chart) return chart;
+            window.dashboardCharts.add(chart);
+
+            if (window.ResizeObserver && chart.getDom && !window.dashboardChartObservers.has(chart)) {
+                const observer = new ResizeObserver(() => {
+                    try {
+                        chart.resize();
+                    } catch (error) {
+                        console.error(error);
+                    }
+                });
+                observer.observe(chart.getDom());
+                window.dashboardChartObservers.set(chart, observer);
+            }
+
+            setTimeout(() => {
+                try {
+                    chart.resize();
+                } catch (error) {
+                    console.error(error);
+                }
+            }, 60);
+
+            return chart;
+        };
+    </script>
+    <link rel="stylesheet" href="/static/dashboard-v2.css?v=20260420-3">
+    {% block extra_head %}{% endblock %}
+</head>
+<body>
+    <div class="app-shell">
+        <aside class="sidebar">
+            <div class="brand">
+                <span class="brand-mark">QX</span>
+                <div class="brand-title">量化投资驾驶舱</div>
+                <div class="brand-subtitle">实时行情、趋势研判、量化回测与热股追踪统一在一个工作台完成。</div>
+            </div>
+
+            <nav>
+                <ul class="nav-list">
+                    <li>
+                        <a class="nav-link {% if active_page == 'index' %}active{% endif %}" href="/">
+                            <span class="nav-label">首页总览</span>
+                            <span class="nav-desc">看全局节奏与重点入口</span>
+                        </a>
+                    </li>
+                    <li>
+                        <a class="nav-link {% if active_page == 'market' %}active{% endif %}" href="/market_analysis">
+                            <span class="nav-label">大盘指数</span>
+                            <span class="nav-desc">日K / 周K / 月K 联动观察</span>
+                        </a>
+                    </li>
+                    <li>
+                        <a class="nav-link {% if active_page == 'prediction' %}active{% endif %}" href="/stock_prediction">
+                            <span class="nav-label">趋势预测</span>
+                            <span class="nav-desc">输入股票后生成清晰研报</span>
+                        </a>
+                    </li>
+                    <li>
+                        <a class="nav-link {% if active_page == 'quant' %}active{% endif %}" href="/stock_quant_analysis">
+                            <span class="nav-label">量化分析</span>
+                            <span class="nav-desc">回测策略收益与交易明细</span>
+                        </a>
+                    </li>
+                    <li>
+                        <a class="nav-link {% if active_page == 'hot' %}active{% endif %}" href="/top_holders">
+                            <span class="nav-label">今日热股</span>
+                            <span class="nav-desc">当天热榜、新闻与情绪模块</span>
+                        </a>
+                    </li>
+                    <li>
+                        <a class="nav-link {% if active_page == 'fundamental' %}active{% endif %}" href="/fundamental_analysis">
+                            <span class="nav-label">市场基本面</span>
+                            <span class="nav-desc">估值分位与市场温度对照</span>
+                        </a>
+                    </li>
+                </ul>
+            </nav>
+
+            <div class="sidebar-footer">
+                <button class="logout-btn" type="button" onclick="window.location.reload()">刷新工作台</button>
+            </div>
+        </aside>
+
+        <main class="content-shell">
+            <header class="page-topbar">
+                <div>
+                    <h1 class="page-title">{% block page_title %}股票分析驾驶舱{% endblock %}</h1>
+                    <p class="page-subtitle">{% block page_subtitle %}统一查看市场、策略与个股信号。{% endblock %}</p>
+                </div>
+                <div class="live-chip-row">
+                    <div class="live-chip">
+                        <span>系统状态</span>
+                        <strong>实时联动</strong>
+                    </div>
+                    <div class="live-chip">
+                        <span>本地时间</span>
+                        <strong id="page-now">--:--:--</strong>
+                    </div>
+                    {% block topbar_chips %}{% endblock %}
+                </div>
+            </header>
+
+            {% block hero %}{% endblock %}
+            {% block content %}{% endblock %}
+        </main>
+    </div>
+
+    <script>
+        (function () {
+            const clock = document.getElementById("page-now");
+            function updateClock() {
+                if (!clock) return;
+                const now = new Date();
+                clock.textContent = now.toLocaleString("zh-CN", {
+                    hour12: false,
+                    month: "2-digit",
+                    day: "2-digit",
+                    hour: "2-digit",
+                    minute: "2-digit",
+                    second: "2-digit"
+                }).replace(",", "");
+            }
+            updateClock();
+            setInterval(updateClock, 1000);
+        })();
+
+        (function () {
+            const prefetched = new Set();
+
+            function shouldPrefetch(anchor) {
+                if (!anchor || !anchor.href) return false;
+                if (anchor.target && anchor.target !== "_self") return false;
+                if (anchor.hasAttribute("download")) return false;
+                const url = new URL(anchor.href, window.location.origin);
+                return url.origin === window.location.origin && url.pathname !== window.location.pathname;
+            }
+
+            function prefetchHref(href) {
+                if (!href || prefetched.has(href)) return;
+                const link = document.createElement("link");
+                link.rel = "prefetch";
+                link.as = "document";
+                link.href = href;
+                document.head.appendChild(link);
+                prefetched.add(href);
+            }
+
+            const anchors = Array.from(document.querySelectorAll("a[href]")).filter(shouldPrefetch);
+            anchors.forEach((anchor) => {
+                const href = anchor.href;
+                anchor.addEventListener("mouseenter", () => prefetchHref(href), { once: true });
+                anchor.addEventListener("touchstart", () => prefetchHref(href), { once: true, passive: true });
+            });
+
+            window.addEventListener("load", () => {
+                anchors.slice(0, 8).forEach((anchor, index) => {
+                    setTimeout(() => prefetchHref(anchor.href), 120 * (index + 1));
+                });
+            });
+        })();
+
+        window.addEventListener("load", () => {
+            setTimeout(window.dashboardResizeAllCharts, 80);
+            setTimeout(window.dashboardResizeAllCharts, 220);
+            setTimeout(window.dashboardResizeAllCharts, 520);
+        });
+
+        window.addEventListener("resize", () => {
+            window.dashboardResizeAllCharts();
+        });
+
+        document.addEventListener("visibilitychange", () => {
+            if (!document.hidden) {
+                window.dashboardResizeAllCharts();
+            }
+        });
+
+        window.dashboardUtils = {
+            clamp(value, min, max) {
+                return Math.max(min, Math.min(max, value));
+            },
+            toNumber(value, digits = 2) {
+                const num = Number(value);
+                return Number.isFinite(num) ? num.toFixed(digits) : "--";
+            },
+            signed(value, digits = 2, suffix = "") {
+                const num = Number(value);
+                if (!Number.isFinite(num)) return "--";
+                const prefix = num > 0 ? "+" : "";
+                return `${prefix}${num.toFixed(digits)}${suffix}`;
+            },
+            changeClass(value) {
+                const num = Number(value);
+                if (!Number.isFinite(num) || num === 0) return "neutral";
+                return num > 0 ? "rise" : "fall";
+            },
+            formatWanYi(value) {
+                const num = Number(value);
+                if (!Number.isFinite(num)) return "--";
+                if (Math.abs(num) >= 10000) {
+                    return `${(num / 10000).toFixed(2)} 万`;
+                }
+                return `${num.toFixed(2)} 亿`;
+            },
+            formatPercent(value, digits = 2) {
+                return this.signed(value, digits, "%");
+            },
+            seriesLine(name, data, color, smooth = true) {
+                return {
+                    name,
+                    type: "line",
+                    smooth,
+                    showSymbol: false,
+                    data,
+                    lineStyle: { width: 3, color },
+                    itemStyle: { color },
+                    areaStyle: {
+                        color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+                            { offset: 0, color: `${color}55` },
+                            { offset: 1, color: `${color}05` }
+                        ])
+                    }
+                };
+            }
+        };
+    </script>
+    {% block extra_scripts %}{% endblock %}
+</body>
+</html>

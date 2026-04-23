@@ -1,0 +1,640 @@
+/* 同花顺风格桌面端专业样式 */
+
+/* ========== 全局样式 ========== */
+body {
+    background-color: #0d1117 !important;
+    color: #e6edf3 !important;
+    font-family: "Microsoft YaHei", "PingFang SC", sans-serif !important;
+}
+
+.container {
+    display: flex !important;
+    min-height: 100vh !important;
+}
+
+/* ========== 侧边栏导航 ========== */
+.sidebar {
+    width: 220px !important;
+    background: linear-gradient(180deg, #161b22 0%, #0d1117 100%) !important;
+    border-right: 1px solid #30363d !important;
+    padding: 20px 0 !important;
+    position: fixed !important;
+    height: 100vh !important;
+    overflow-y: auto !important;
+}
+
+.sidebar h1 {
+    font-size: 18px !important;
+    padding: 0 20px 20px !important;
+    border-bottom: 1px solid #30363d !important;
+    margin-bottom: 20px !important;
+    color: #58a6ff !important;
+}
+
+.sidebar-nav {
+    list-style: none !important;
+}
+
+.sidebar-nav li {
+    margin: 4px 12px !important;
+}
+
+.sidebar-nav a {
+    color: #8b949e !important;
+    text-decoration: none !important;
+    display: block !important;
+    padding: 10px 16px !important;
+    border-radius: 6px !important;
+    transition: all 0.2s !important;
+    font-size: 14px !important;
+}
+
+.sidebar-nav a:hover {
+    background-color: #21262d !important;
+    color: #e6edf3 !important;
+}
+
+.sidebar-nav a.active {
+    background-color: #388bfd !important;
+    color: white !important;
+}
+
+.logout-btn {
+    position: absolute !important;
+    bottom: 20px !important;
+    left: 12px !important;
+    right: 12px !important;
+    background-color: #21262d !important;
+    border: 1px solid #30363d !important;
+    color: #e6edf3 !important;
+    padding: 10px !important;
+    border-radius: 6px !important;
+    cursor: pointer !important;
+    transition: all 0.2s !important;
+    font-size: 14px !important;
+}
+
+.logout-btn:hover {
+    background-color: #30363d !important;
+    border-color: #484f58 !important;
+}
+
+/* ========== 主内容区域 ========== */
+.main-content {
+    margin-left: 220px !important;
+    flex: 1 !important;
+    padding: 24px !important;
+    background-color: #0d1117 !important;
+}
+
+.page-header {
+    display: flex !important;
+    justify-content: space-between !important;
+    align-items: center !important;
+    margin-bottom: 24px !important;
+    padding-bottom: 16px !important;
+    border-bottom: 1px solid #30363d !important;
+}
+
+.page-header h2 {
+    font-size: 24px !important;
+    font-weight: 600 !important;
+    color: #e6edf3 !important;
+}
+
+.update-info {
+    display: flex !important;
+    align-items: center !important;
+    gap: 12px !important;
+    color: #8b949e !important;
+    font-size: 14px !important;
+}
+
+.update-info .time {
+    background-color: #21262d !important;
+    padding: 6px 12px !important;
+    border-radius: 6px !important;
+    color: #e6edf3 !important;
+}
+
+/* ========== 统计卡片 ========== */
+.stats-cards,
+.flow-cards,
+.valuation-overview,
+.prediction-cards {
+    display: grid !important;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)) !important;
+    gap: 20px !important;
+    margin-bottom: 24px !important;
+}
+
+.stat-card,
+.flow-card,
+.valuation-card,
+.prediction-card {
+    background-color: #161b22 !important;
+    border: 1px solid #30363d !important;
+    border-radius: 12px !important;
+    padding: 24px !important;
+    transition: all 0.2s !important;
+}
+
+.stat-card:hover,
+.flow-card:hover,
+.valuation-card:hover,
+.prediction-card:hover {
+    border-color: #484f58 !important;
+    transform: translateY(-2px) !important;
+}
+
+.stat-card .label,
+.flow-card .label,
+.valuation-card .label,
+.prediction-card .label {
+    color: #8b949e !important;
+    font-size: 14px !important;
+    margin-bottom: 12px !important;
+}
+
+.stat-card .value,
+.flow-card .value,
+.valuation-card .value,
+.prediction-card .value {
+    font-size: 32px !important;
+    font-weight: 700 !important;
+    color: #e6edf3 !important;
+    font-family: "SF Mono", Consolas, monospace !important;
+    margin-bottom: 8px !important;
+}
+
+.stat-card .change,
+.flow-card .change,
+.valuation-card .change,
+.prediction-card .change {
+    font-size: 16px !important;
+    font-weight: 600 !important;
+}
+
+.stat-card .change.positive,
+.flow-card .change.positive,
+.valuation-card .change.positive,
+.prediction-card .change.positive {
+    color: #f85149 !important;
+}
+
+.stat-card .change.negative,
+.flow-card .change.negative,
+.valuation-card .change.negative,
+.prediction-card .change.negative {
+    color: #3fb950 !important;
+}
+
+/* ========== 数据表格 ========== */
+.table-section {
+    background-color: #161b22 !important;
+    border: 1px solid #30363d !important;
+    border-radius: 12px !important;
+    overflow: hidden !important;
+    margin-bottom: 24px !important;
+}
+
+.table-header {
+    display: flex !important;
+    justify-content: space-between !important;
+    align-items: center !important;
+    padding: 20px 24px !important;
+    border-bottom: 1px solid #30363d !important;
+}
+
+.table-header h3 {
+    font-size: 18px !important;
+    font-weight: 600 !important;
+    color: #e6edf3 !important;
+}
+
+.table-tabs {
+    display: flex !important;
+    gap: 8px !important;
+}
+
+.table-tab {
+    background-color: #21262d !important;
+    border: 1px solid #30363d !important;
+    color: #8b949e !important;
+    padding: 8px 16px !important;
+    border-radius: 6px !important;
+    cursor: pointer !important;
+    font-size: 14px !important;
+    transition: all 0.2s !important;
+}
+
+.table-tab:hover {
+    background-color: #30363d !important;
+    color: #e6edf3 !important;
+}
+
+.table-tab.active {
+    background-color: #388bfd !important;
+    border-color: #388bfd !important;
+    color: white !important;
+}
+
+.stock-table,
+.data-table,
+.prediction-table {
+    width: 100% !important;
+    border-collapse: collapse !important;
+}
+
+.stock-table th,
+.data-table th,
+.prediction-table th {
+    background-color: #21262d !important;
+    color: #8b949e !important;
+    padding: 12px 16px !important;
+    text-align: left !important;
+    font-size: 12px !important;
+    font-weight: 600 !important;
+    text-transform: uppercase !important;
+    letter-spacing: 0.5px !important;
+    border-bottom: 2px solid #30363d !important;
+}
+
+.stock-table td,
+.data-table td,
+.prediction-table td {
+    padding: 16px !important;
+    border-bottom: 1px solid #30363d !important;
+    font-size: 14px !important;
+    color: #e6edf3 !important;
+}
+
+.stock-table tr:hover,
+.data-table tr:hover,
+.prediction-table tr:hover {
+    background-color: rgba(56, 139, 253, 0.05) !important;
+}
+
+.stock-table tr:last-child td,
+.data-table tr:last-child td,
+.prediction-table tr:last-child td {
+    border-bottom: none !important;
+}
+
+/* 涨跌颜色 */
+.stock-table .up,
+.data-table .up,
+.prediction-table .up {
+    color: #f85149 !important;
+}
+
+.stock-table .down,
+.data-table .down,
+.prediction-table .down {
+    color: #3fb950 !important;
+}
+
+/* ========== 图表容器 ========== */
+.chart-container,
+.trend-chart,
+.valuation-chart,
+.prediction-chart {
+    background-color: #161b22 !important;
+    border: 1px solid #30363d !important;
+    border-radius: 12px !important;
+    padding: 20px !important;
+    margin-bottom: 24px !important;
+}
+
+.chart-header {
+    display: flex !important;
+    justify-content: space-between !important;
+    align-items: center !important;
+    margin-bottom: 16px !important;
+}
+
+.chart-header h3 {
+    font-size: 16px !important;
+    font-weight: 600 !important;
+    color: #e6edf3 !important;
+}
+
+.chart-tabs {
+    display: flex !important;
+    gap: 8px !important;
+}
+
+.chart-tab {
+    background-color: #21262d !important;
+    border: 1px solid #30363d !important;
+    color: #8b949e !important;
+    padding: 6px 12px !important;
+    border-radius: 6px !important;
+    cursor: pointer !important;
+    font-size: 12px !important;
+    transition: all 0.2s !important;
+}
+
+.chart-tab:hover {
+    background-color: #30363d !important;
+    color: #e6edf3 !important;
+}
+
+.chart-tab.active {
+    background-color: #388bfd !important;
+    border-color: #388bfd !important;
+    color: white !important;
+}
+
+.chart-section {
+    background-color: #161b22 !important;
+    border: 1px solid #30363d !important;
+    border-radius: 12px !important;
+    padding: 20px !important;
+    margin-bottom: 24px !important;
+}
+
+/* ========== 输入表单 ========== */
+.stock-input,
+.prediction-form,
+.quant-form {
+    background-color: #161b22 !important;
+    border: 1px solid #30363d !important;
+    border-radius: 12px !important;
+    padding: 20px !important;
+    margin-bottom: 24px !important;
+    display: flex !important;
+    gap: 12px !important;
+    align-items: center !important;
+    flex-wrap: wrap !important;
+}
+
+.stock-input input,
+.prediction-form input,
+.quant-form input,
+.stock-input select,
+.prediction-form select,
+.quant-form select {
+    background-color: #0d1117 !important;
+    border: 1px solid #30363d !important;
+    border-radius: 6px !important;
+    padding: 10px 14px !important;
+    color: #e6edf3 !important;
+    font-size: 14px !important;
+    flex: 1 !important;
+    min-width: 150px !important;
+}
+
+.stock-input input::placeholder,
+.prediction-form input::placeholder,
+.quant-form input::placeholder {
+    color: #6e7681 !important;
+}
+
+.stock-input input:focus,
+.prediction-form input:focus,
+.quant-form input:focus,
+.stock-input select:focus,
+.prediction-form select:focus,
+.quant-form select:focus {
+    outline: none !important;
+    border-color: #388bfd !important;
+    box-shadow: 0 0 0 3px rgba(56, 139, 253, 0.15) !important;
+}
+
+.stock-input button,
+.prediction-form button,
+.quant-form button {
+    background-color: #238636 !important;
+    border: none !important;
+    border-radius: 6px !important;
+    padding: 10px 20px !important;
+    color: white !important;
+    font-size: 14px !important;
+    font-weight: 600 !important;
+    cursor: pointer !important;
+    transition: all 0.2s !important;
+}
+
+.stock-input button:hover,
+.prediction-form button:hover,
+.quant-form button:hover {
+    background-color: #2ea043 !important;
+}
+
+/* ========== 资金流向页面 ========== */
+.fund-flow-section,
+.valuation-section,
+.prediction-section,
+.quant-section {
+    background-color: #161b22 !important;
+    border: 1px solid #30363d !important;
+    border-radius: 12px !important;
+    padding: 24px !important;
+    margin-bottom: 24px !important;
+}
+
+.fund-flow-section h3,
+.valuation-section h3,
+.prediction-section h3,
+.quant-section h3 {
+    font-size: 18px !important;
+    font-weight: 600 !important;
+    color: #e6edf3 !important;
+    margin-bottom: 20px !important;
+    padding-bottom: 12px !important;
+    border-bottom: 1px solid #30363d !important;
+}
+
+/* ========== 行业资金流向 ========== */
+.industry-flow {
+    background-color: #161b22 !important;
+    border: 1px solid #30363d !important;
+    border-radius: 12px !important;
+    padding: 20px !important;
+}
+
+.industry-flow h4 {
+    font-size: 16px !important;
+    font-weight: 600 !important;
+    color: #e6edf3 !important;
+    margin-bottom: 16px !important;
+}
+
+.industry-item {
+    display: flex !important;
+    justify-content: space-between !important;
+    align-items: center !important;
+    padding: 12px !important;
+    background-color: #21262d !important;
+    border-radius: 8px !important;
+    margin-bottom: 8px !important;
+    transition: all 0.2s !important;
+}
+
+.industry-item:hover {
+    background-color: #30363d !important;
+}
+
+.industry-name {
+    color: #e6edf3 !important;
+    font-size: 14px !important;
+    font-weight: 500 !important;
+}
+
+.industry-value {
+    font-size: 14px !important;
+    font-weight: 600 !important;
+    font-family: "SF Mono", Consolas, monospace !important;
+}
+
+.industry-value.positive {
+    color: #f85149 !important;
+}
+
+.industry-value.negative {
+    color: #3fb950 !important;
+}
+
+/* ========== 估值指标 ========== */
+.valuation-grid,
+.metrics-grid {
+    display: grid !important;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)) !important;
+    gap: 16px !important;
+}
+
+.valuation-item,
+.metric-item {
+    background-color: #21262d !important;
+    border: 1px solid #30363d !important;
+    border-radius: 8px !important;
+    padding: 16px !important;
+    text-align: center !important;
+    transition: all 0.2s !important;
+}
+
+.valuation-item:hover,
+.metric-item:hover {
+    border-color: #484f58 !important;
+}
+
+.valuation-item .label,
+.metric-item .label {
+    color: #8b949e !important;
+    font-size: 12px !important;
+    margin-bottom: 8px !important;
+}
+
+.valuation-item .value,
+.metric-item .value {
+    color: #e6edf3 !important;
+    font-size: 20px !important;
+    font-weight: 600 !important;
+    font-family: "SF Mono", Consolas, monospace !important;
+}
+
+/* ========== 专业研报 ========== */
+.prediction-reason,
+.research-report {
+    background-color: #161b22 !important;
+    border: 1px solid #30363d !important;
+    border-radius: 12px !important;
+    padding: 24px !important;
+}
+
+.prediction-reason h4,
+.research-report h4 {
+    font-size: 16px !important;
+    font-weight: 600 !important;
+    color: #e6edf3 !important;
+    margin-bottom: 16px !important;
+}
+
+.report-section {
+    margin-bottom: 20px !important;
+    padding: 16px !important;
+    background-color: #21262d !important;
+    border-radius: 8px !important;
+    border-left: 3px solid #388bfd !important;
+}
+
+.report-section h5 {
+    font-size: 14px !important;
+    font-weight: 600 !important;
+    color: #58a6ff !important;
+    margin-bottom: 10px !important;
+}
+
+.report-section p {
+    color: #8b949e !important;
+    font-size: 14px !important;
+    line-height: 1.6 !important;
+}
+
+/* ========== 加载状态 ========== */
+.loading {
+    text-align: center !important;
+    padding: 48px 20px !important;
+    color: #8b949e !important;
+    font-size: 14px !important;
+}
+
+/* ========== 空状态 ========== */
+.empty-state {
+    text-align: center !important;
+    padding: 48px 20px !important;
+    color: #6e7681 !important;
+    font-size: 14px !important;
+}
+
+/* ========== 错误状态 ========== */
+.error-state {
+    text-align: center !important;
+    padding: 48px 20px !important;
+    color: #f85149 !important;
+    font-size: 14px !important;
+}
+
+/* ========== 滚动条样式 ========== */
+::-webkit-scrollbar {
+    width: 8px !important;
+    height: 8px !important;
+}
+
+::-webkit-scrollbar-track {
+    background: #161b22 !important;
+}
+
+::-webkit-scrollbar-thumb {
+    background: #30363d !important;
+    border-radius: 4px !important;
+}
+
+::-webkit-scrollbar-thumb:hover {
+    background: #484f58 !important;
+}
+
+/* ========== 响应式优化 ========== */
+@media (max-width: 1200px) {
+    .stats-cards,
+    .flow-cards,
+    .valuation-overview,
+    .prediction-cards {
+        grid-template-columns: repeat(3, 1fr) !important;
+    }
+}
+
+@media (max-width: 992px) {
+    .stats-cards,
+    .flow-cards,
+    .valuation-overview,
+    .prediction-cards {
+        grid-template-columns: repeat(2, 1fr) !important;
+    }
+    
+    .valuation-grid,
+    .metrics-grid {
+        grid-template-columns: repeat(2, 1fr) !important;
+    }
+}

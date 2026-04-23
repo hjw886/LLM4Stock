@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>测试前端数据流动</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 20px; }
+        .test-result { margin: 10px 0; padding: 10px; border: 1px solid #ddd; }
+        .success { background-color: #d4edda; border-color: #c3e6cb; }
+        .error { background-color: #f8d7da; border-color: #f5c6cb; }
+    </style>
+</head>
+<body>
+    <h1>测试前端数据流动</h1>
+    
+    <div class="test-result" id="test-api">
+        <h3>测试API响应</h3>
+        <div id="api-result"></div>
+    </div>
+    
+    <div class="test-result" id="test-data">
+        <h3>测试数据处理</h3>
+        <div id="data-result"></div>
+    </div>
+    
+    <script>
+        // 测试API响应
+        async function testAPI() {
+            const apiResult = document.getElementById('api-result');
+            const testApiDiv = document.getElementById('test-api');
+            
+            try {
+                // 测试K线数据API
+                const klineResponse = await fetch('/api/kline_data/sh000001');
+                const klineData = await klineResponse.json();
+                
+                // 测试市场数据API
+                const marketResponse = await fetch('/api/market_data');
+                const marketData = await marketResponse.json();
+                
+                apiResult.innerHTML = `
+                    <p><strong>K线数据:</strong> ${klineData.length} 条</p>
+                    <p><strong>最近日期:</strong> ${klineData.length > 0 ? klineData[klineData.length - 1].date : '无'}</p>
+                    <p><strong>最近收盘价:</strong> ${klineData.length > 0 ? klineData[klineData.length - 1].close : '无'}</p>
+                    <p><strong>市场数据:</strong> ${Object.keys(marketData).length} 个指数</p>
+                `;
+                
+                testApiDiv.className = 'test-result success';
+                
+                // 测试数据处理
+                testDataProcessing(klineData, marketData);
+                
+            } catch (error) {
+                apiResult.innerHTML = `<p>API请求失败: ${error.message}</p>`;
+                testApiDiv.className = 'test-result error';
+            }
+        }
+        
+        // 测试数据处理
+        function testDataProcessing(klineData, marketData) {
+            const dataResult = document.getElementById('data-result');
+            const testDataDiv = document.getElementById('test-data');
+            
+            try {
+                if (klineData && klineData.length > 0) {
+                    const dates = klineData.map(item => item.date);
+                    const prices = klineData.map(item => item.close);
+                    
+                    // 计算技术指标
+                    const ma10Data = prices.map((p, i) => {
+                        if (i < 9) return null;
+                        let sum = 0;
+                        for (let j = i-9; j <= i; j++) sum += prices[j];
+                        return (sum / 10).toFixed(2);
+                    });
+                    
+                    dataResult.innerHTML = `
+                        <p><strong>日期数组长度:</strong> ${dates.length}</p>
+                        <p><strong>价格数组长度:</strong> ${prices.length}</p>
+                        <p><strong>MA10数组长度:</strong> ${ma10Data.length}</p>
+                        <p><strong>最近5个日期:</strong> ${dates.slice(-5).join(', ')}</p>
+                        <p><strong>最近5个价格:</strong> ${prices.slice(-5).join(', ')}</p>
+                    `;
+                    
+                    testDataDiv.className = 'test-result success';
+                } else {
+                    dataResult.innerHTML = '<p>没有获取到K线数据</p>';
+                    testDataDiv.className = 'test-result error';
+                }
+                
+            } catch (error) {
+                dataResult.innerHTML = `<p>数据处理失败: ${error.message}</p>`;
+                testDataDiv.className = 'test-result error';
+            }
+        }
+        
+        // 页面加载后测试
+        window.addEventListener('load', testAPI);
+    </script>
+</body>
+</html>

@@ -1,0 +1,421 @@
+{% extends "base_dashboard.html" %}
+{% set active_page = "index" %}
+
+{% block title %}首页总览 - 量化投资驾驶舱{% endblock %}
+{% block page_title %}首页总览{% endblock %}
+{% block page_subtitle %}把指数节奏、热股温度、新闻催化和功能入口集中到一屏，先看市场，再决定下一步操作。{% endblock %}
+
+{% block topbar_chips %}
+    <div class="live-chip">
+        <span>联动模块</span>
+        <strong>指数 + 热榜 + 新闻</strong>
+    </div>
+{% endblock %}
+
+{% block hero %}
+    <section class="hero-panel">
+        <div class="hero-grid two">
+            <div>
+                <h2 class="hero-title">先看市场呼吸，再看个股机会。</h2>
+                <p class="hero-subtitle">
+                    首页将大盘、今日热股、实时情绪和重点入口揉成一张桌面，不再需要在多个页面之间来回切换。
+                    你可以先判断今天是偏风险偏好、偏防守还是轮动行情，再进入趋势预测或量化分析。
+                </p>
+                <div class="hero-pill-row">
+                    <span class="hero-pill">实时指数联动</span>
+                    <span class="hero-pill">当天热股追踪</span>
+                    <span class="hero-pill">热点新闻摘要</span>
+                    <span class="hero-pill">量化入口快速跳转</span>
+                </div>
+            </div>
+            <div class="hero-side">
+                <div class="glass-card">
+                    <div class="glass-label">市场风向</div>
+                    <div class="glass-value" id="heroPulse">读取中</div>
+                    <div class="glass-note" id="heroPulseNote">正在聚合指数强弱与热股情绪。</div>
+                </div>
+                <div class="glass-card">
+                    <div class="glass-label">热股情绪</div>
+                    <div class="glass-value" id="heroSentiment">--</div>
+                    <div class="glass-note" id="heroSentimentNote">等待热股榜和新闻模块返回数据。</div>
+                </div>
+            </div>
+        </div>
+    </section>
+{% endblock %}
+
+{% block content %}
+    <section class="metric-grid four" id="homeMetrics">
+        <div class="metric-card">
+            <div class="metric-label">指数最强方向</div>
+            <div class="metric-value" id="metricStrongest">--</div>
+            <div class="metric-note" id="metricStrongestNote">正在读取实时市场数据</div>
+        </div>
+        <div class="metric-card">
+            <div class="metric-label">热股上涨占比</div>
+            <div class="metric-value" id="metricUpRatio">--</div>
+            <div class="metric-note" id="metricUpRatioNote">统计今日热榜中上涨个股的占比</div>
+        </div>
+        <div class="metric-card">
+            <div class="metric-label">热点聚焦行业</div>
+            <div class="metric-value" id="metricIndustry">--</div>
+            <div class="metric-note" id="metricIndustryNote">从热股行业分布中提取的最强主线</div>
+        </div>
+        <div class="metric-card">
+            <div class="metric-label">新闻催化强度</div>
+            <div class="metric-value" id="metricNewsBias">--</div>
+            <div class="metric-note" id="metricNewsBiasNote">根据实时新闻正负面倾向估算</div>
+        </div>
+    </section>
+
+    <section class="section-card" style="margin-top: 22px;">
+        <div class="section-head">
+            <div>
+                <h3 class="section-title">盘面聚焦</h3>
+                <p class="section-subtitle">点击指数卡片切换下方图表，快速感受今天市场主导方向。</p>
+            </div>
+            <div class="sticky-metrics" id="marketMeta">
+                <span class="sticky-chip">加载中</span>
+            </div>
+        </div>
+        <div class="section-body panel-stack">
+            <div class="market-tiles" id="marketTiles">
+                <div class="loading-state">正在加载指数行情...</div>
+            </div>
+            <div class="section-card" style="border-radius: 20px; background: rgba(9, 17, 29, 0.55); box-shadow: none;">
+                <div class="section-head">
+                    <div>
+                        <h3 class="section-title" id="indexChartTitle">指数走势</h3>
+                        <p class="section-subtitle" id="indexChartSubtitle">近阶段收盘价与成交量联动。</p>
+                    </div>
+                </div>
+                <div class="section-body">
+                    <div id="indexOverviewChart" class="chart-stage"></div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <div class="section-grid two" style="margin-top: 22px;">
+        <section class="section-card">
+            <div class="section-head">
+                <div>
+                    <h3 class="section-title">快捷入口</h3>
+                    <p class="section-subtitle">按工作流程组织，不只是菜单堆叠。</p>
+                </div>
+            </div>
+            <div class="section-body">
+                <div class="cta-grid">
+                    <a class="cta-card" href="/stock_prediction">
+                        <span class="cta-eyebrow">趋势判断</span>
+                        <div class="cta-title">进入股票趋势预测</div>
+                        <div class="cta-copy">输入股票代码，得到更清晰的趋势总览、预测区间和结构化研报。</div>
+                        <div class="cta-link">打开趋势预测</div>
+                    </a>
+                    <a class="cta-card" href="/stock_quant_analysis">
+                        <span class="cta-eyebrow">策略验证</span>
+                        <div class="cta-title">进入量化分析</div>
+                        <div class="cta-copy">比较策略收益、基准表现、资金曲线与交易明细，适合验证想法。</div>
+                        <div class="cta-link">打开量化分析</div>
+                    </a>
+                    <a class="cta-card" href="/top_holders">
+                        <span class="cta-eyebrow">热点跟踪</span>
+                        <div class="cta-title">进入今日热股</div>
+                        <div class="cta-copy">查看当天热榜、新闻催化、情绪读数和行业聚集度，适合盘中盯热点。</div>
+                        <div class="cta-link">打开今日热股</div>
+                    </a>
+                    <a class="cta-card" href="/market_analysis">
+                        <span class="cta-eyebrow">大势观察</span>
+                        <div class="cta-title">进入大盘指数</div>
+                        <div class="cta-copy">切换日K、周K、月K，观察均线与成交结构，判断大势是否配合。</div>
+                        <div class="cta-link">打开大盘指数</div>
+                    </a>
+                </div>
+            </div>
+        </section>
+
+        <section class="section-card">
+            <div class="section-head">
+                <div>
+                    <h3 class="section-title">热股快照</h3>
+                    <p class="section-subtitle">把热股榜、新闻和市场情绪压缩成一个右侧观察位。</p>
+                </div>
+            </div>
+            <div class="section-body panel-stack">
+                <div class="subtle-grid">
+                    <div class="subtle-card">
+                        <div class="subtle-label">情绪得分</div>
+                        <div class="subtle-value" id="miniSentimentScore">--</div>
+                    </div>
+                    <div class="subtle-card">
+                        <div class="subtle-label">热股龙头</div>
+                        <div class="subtle-value" id="miniLeader">--</div>
+                    </div>
+                    <div class="subtle-card">
+                        <div class="subtle-label">平均涨幅</div>
+                        <div class="subtle-value" id="miniAvgChange">--</div>
+                    </div>
+                </div>
+                <div class="hot-list" id="homeHotList">
+                    <div class="loading-state">正在加载热股快照...</div>
+                </div>
+                <div class="news-list" id="homeNewsList">
+                    <div class="loading-state">正在加载热点新闻...</div>
+                </div>
+            </div>
+        </section>
+    </div>
+{% endblock %}
+
+{% block extra_scripts %}
+    <script>
+        window.dashboardReady(() => {
+        const indexChart = window.dashboardRegisterChart(echarts.init(document.getElementById("indexOverviewChart")));
+        const state = {
+            market: null,
+            hot: null,
+            activeIndex: "sh000001"
+        };
+
+        function setText(id, value, className = "") {
+            const el = document.getElementById(id);
+            if (!el) return;
+            el.textContent = value;
+            el.className = className ? className : el.className.replace(/\b(rise|fall|neutral)\b/g, "").trim();
+        }
+
+        function renderHero() {
+            const utils = window.dashboardUtils;
+            const marketValues = Object.entries(state.market || {});
+            const hotOverview = state.hot?.overview || {};
+            const sentiment = state.hot?.sentiment || {};
+
+            if (!marketValues.length) return;
+
+            const strongest = marketValues
+                .map(([code, item]) => ({ code, ...item }))
+                .sort((a, b) => Math.abs(b.change_percent) - Math.abs(a.change_percent))[0];
+
+            document.getElementById("heroPulse").textContent = strongest?.name || "市场观察中";
+            document.getElementById("heroPulse").classList.add(utils.changeClass(strongest?.change_percent));
+            document.getElementById("heroPulseNote").textContent =
+                `${strongest?.name || "指数"} 当前 ${utils.formatPercent(strongest?.change_percent || 0)}，` +
+                `首页会同步给出 ${hotOverview.hottest_industry || "主线行业"} 与热股强度。`;
+
+            document.getElementById("heroSentiment").textContent =
+                sentiment.score !== undefined ? `${sentiment.score} / 100` : "--";
+            document.getElementById("heroSentiment").classList.add(utils.changeClass((sentiment.score || 50) - 50));
+            document.getElementById("heroSentimentNote").textContent =
+                sentiment.summary || "情绪模块会根据热股涨幅、上涨占比和新闻偏向自动评估。";
+        }
+
+        function renderMetrics() {
+            const utils = window.dashboardUtils;
+            const marketValues = Object.values(state.market || {});
+            const hotOverview = state.hot?.overview || {};
+            const sentiment = state.hot?.sentiment || {};
+            if (!marketValues.length) return;
+
+            const strongest = [...marketValues].sort((a, b) => Math.abs(b.change_percent) - Math.abs(a.change_percent))[0];
+            const newsBias = (sentiment.positive_news || 0) - (sentiment.negative_news || 0);
+
+            setText("metricStrongest", strongest?.name || "--", utils.changeClass(strongest?.change_percent));
+            setText("metricStrongestNote", `涨跌幅 ${utils.formatPercent(strongest?.change_percent || 0)}，点位 ${utils.toNumber(strongest?.price || 0)}`);
+            setText("metricUpRatio", sentiment.up_ratio !== undefined ? `${utils.toNumber(sentiment.up_ratio, 1)}%` : "--", utils.changeClass((sentiment.up_ratio || 0) - 50));
+            setText("metricUpRatioNote", `${hotOverview.up_count || 0} 只上涨，${hotOverview.down_count || 0} 只下跌`);
+            setText("metricIndustry", hotOverview.hottest_industry || "--");
+            setText("metricIndustryNote", `热股平均热度 ${utils.toNumber(hotOverview.avg_heat || 0, 1)}`);
+            setText("metricNewsBias", newsBias > 0 ? `+${newsBias}` : `${newsBias}`, utils.changeClass(newsBias));
+            setText("metricNewsBiasNote", `正面 ${sentiment.positive_news || 0} 条，负面 ${sentiment.negative_news || 0} 条`);
+        }
+
+        function renderMarketTiles() {
+            const utils = window.dashboardUtils;
+            const wrapper = document.getElementById("marketTiles");
+            const meta = document.getElementById("marketMeta");
+            const market = state.market || {};
+
+            wrapper.innerHTML = Object.entries(market).map(([code, item]) => `
+                <article class="market-tile ${state.activeIndex === code ? "active" : ""}" data-code="${code}">
+                    <div class="market-name">${item.name}</div>
+                    <div class="market-price ${utils.changeClass(item.change_percent)}">${utils.toNumber(item.price)}</div>
+                    <div class="market-change ${utils.changeClass(item.change_percent)}">
+                        ${utils.formatPercent(item.change_percent)} / ${utils.signed(item.change || 0)}
+                    </div>
+                    <div class="mini-meta">点击查看该指数近期走势与成交量结构</div>
+                </article>
+            `).join("");
+
+            meta.innerHTML = Object.values(market).map(item => `
+                <span class="sticky-chip ${utils.changeClass(item.change_percent)}">
+                    ${item.name} ${utils.formatPercent(item.change_percent)}
+                </span>
+            `).join("");
+
+            wrapper.querySelectorAll(".market-tile").forEach(tile => {
+                tile.addEventListener("click", () => {
+                    state.activeIndex = tile.dataset.code;
+                    renderMarketTiles();
+                    renderIndexChart();
+                });
+            });
+        }
+
+        function renderIndexChart() {
+            const utils = window.dashboardUtils;
+            const points = (state.kline?.[state.activeIndex] || []).slice(-90);
+            if (!points.length) {
+                indexChart.setOption({ title: { text: "暂无指数数据" } });
+                return;
+            }
+
+            const marketItem = state.market[state.activeIndex];
+            document.getElementById("indexChartTitle").textContent = `${marketItem.name} 近期走势`;
+            document.getElementById("indexChartSubtitle").textContent = "价格曲线与成交量同时展示，方便快速识别是否有放量共振。";
+
+            indexChart.setOption({
+                backgroundColor: "transparent",
+                animationDuration: 500,
+                tooltip: {
+                    trigger: "axis",
+                    backgroundColor: "rgba(8, 18, 32, 0.96)",
+                    borderColor: "rgba(73, 199, 255, 0.18)",
+                    textStyle: { color: "#eef4ff" }
+                },
+                legend: {
+                    top: 6,
+                    textStyle: { color: "#95a8c8" }
+                },
+                grid: [
+                    { left: 56, right: 28, top: 46, height: "58%" },
+                    { left: 56, right: 28, top: "74%", height: "14%" }
+                ],
+                xAxis: [
+                    {
+                        type: "category",
+                        boundaryGap: false,
+                        data: points.map(item => item.date),
+                        axisLine: { lineStyle: { color: "rgba(123, 148, 182, 0.2)" } },
+                        axisLabel: { color: "#6d84a7", hideOverlap: true }
+                    },
+                    {
+                        type: "category",
+                        gridIndex: 1,
+                        boundaryGap: false,
+                        data: points.map(item => item.date),
+                        axisLine: { lineStyle: { color: "rgba(123, 148, 182, 0.2)" } },
+                        axisLabel: { show: false },
+                        axisTick: { show: false }
+                    }
+                ],
+                yAxis: [
+                    {
+                        type: "value",
+                        scale: true,
+                        axisLabel: { color: "#6d84a7" },
+                        splitLine: { lineStyle: { color: "rgba(123, 148, 182, 0.08)" } }
+                    },
+                    {
+                        type: "value",
+                        gridIndex: 1,
+                        axisLabel: { color: "#6d84a7" },
+                        splitLine: { show: false }
+                    }
+                ],
+                series: [
+                    utils.seriesLine("收盘价", points.map(item => item.close), "#49c7ff"),
+                    {
+                        name: "成交量",
+                        type: "bar",
+                        xAxisIndex: 1,
+                        yAxisIndex: 1,
+                        data: points.map(item => item.volume || 0),
+                        itemStyle: { color: "rgba(116, 240, 197, 0.55)" }
+                    }
+                ]
+            });
+        }
+
+        function renderHotSnapshot() {
+            const utils = window.dashboardUtils;
+            const hotList = document.getElementById("homeHotList");
+            const newsList = document.getElementById("homeNewsList");
+            const stocks = (state.hot?.data || []).slice(0, 5);
+            const news = (state.hot?.news || []).slice(0, 3);
+            const sentiment = state.hot?.sentiment || {};
+            const overview = state.hot?.overview || {};
+
+            document.getElementById("miniSentimentScore").textContent =
+                sentiment.score !== undefined ? `${sentiment.score} 分` : "--";
+            document.getElementById("miniLeader").textContent = overview.strongest_stock || "--";
+            document.getElementById("miniAvgChange").textContent = `${utils.toNumber(overview.avg_change || 0)}%`;
+
+            hotList.innerHTML = stocks.length ? stocks.map(item => `
+                <div class="hot-row">
+                    <div class="hot-row-top">
+                        <div class="hot-row-title">
+                            <span class="rank-dot ${item.rank <= 3 ? "top" : ""}">#${item.rank}</span>
+                            <div>
+                                <div class="hot-row-name">${item.name}</div>
+                                <div class="hot-row-meta">
+                                    <span class="code-pill mono">${item.code}</span>
+                                    <span>${item.industry || "行业待补充"}</span>
+                                    <span>热度 ${item.heat}</span>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="${utils.changeClass(item.change_percent)} mono">${utils.formatPercent(item.change_percent)}</div>
+                    </div>
+                    <div class="hot-row-meta">
+                        <span>现价 ${utils.toNumber(item.price)}</span>
+                        <span>换手 ${utils.toNumber(item.turnover || 0)}%</span>
+                        <span>主力净流入 ${utils.toNumber(item.main_net_inflow || 0)} 亿</span>
+                    </div>
+                </div>
+            `).join("") : `<div class="empty-state">暂无热股快照</div>`;
+
+            newsList.innerHTML = news.length ? news.map(item => `
+                <a class="news-item" href="${item.url}" target="_blank" rel="noopener noreferrer">
+                    <div class="news-head">
+                        <div class="news-title">${item.title}</div>
+                        <span class="table-tag">${item.topic || "市场热点"}</span>
+                    </div>
+                    <div class="news-summary">${item.summary || "该新闻暂无摘要，点击可查看原文。"} </div>
+                    <div class="news-meta">
+                        <span>${item.source || "资讯源"}</span>
+                        <span>${item.time || "刚刚更新"}</span>
+                    </div>
+                </a>
+            `).join("") : `<div class="empty-state">暂无新闻数据</div>`;
+        }
+
+        async function loadDashboard() {
+            try {
+                const [marketResp, hotResp] = await Promise.all([
+                    fetch("/api/market_all"),
+                    fetch("/api/hot_stocks")
+                ]);
+
+                state.marketPayload = await marketResp.json();
+                state.market = state.marketPayload.market || {};
+                state.kline = state.marketPayload.kline || {};
+                state.hot = await hotResp.json();
+
+                renderHero();
+                renderMetrics();
+                renderMarketTiles();
+                renderIndexChart();
+                renderHotSnapshot();
+            } catch (error) {
+                console.error(error);
+                document.getElementById("marketTiles").innerHTML = `<div class="empty-state">首页数据加载失败，请刷新后重试。</div>`;
+                document.getElementById("homeHotList").innerHTML = `<div class="empty-state">热股快照加载失败。</div>`;
+                document.getElementById("homeNewsList").innerHTML = `<div class="empty-state">新闻模块加载失败。</div>`;
+            }
+        }
+
+        loadDashboard();
+        window.addEventListener("resize", () => indexChart.resize());
+        });
+    </script>
+{% endblock %}

@@ -1,0 +1,588 @@
+/* 移动端专业优化样式 */
+
+/* ========== 大盘资金流向页面 ========== */
+@media (max-width: 768px) {
+    /* 资金流向概览卡片 */
+    .flow-cards {
+        display: grid !important;
+        grid-template-columns: repeat(2, 1fr) !important;
+        gap: 10px !important;
+        margin-bottom: 15px !important;
+    }
+    
+    .flow-card {
+        background: linear-gradient(135deg, #1e3a8a 0%, #1e40af 100%) !important;
+        border-radius: 12px !important;
+        padding: 15px !important;
+        text-align: center !important;
+        border: 1px solid rgba(59, 130, 246, 0.3) !important;
+        box-shadow: 0 4px 15px rgba(30, 58, 138, 0.3) !important;
+        position: relative !important;
+        overflow: hidden !important;
+    }
+    
+    .flow-card::before {
+        content: '' !important;
+        position: absolute !important;
+        top: 0 !important;
+        left: 0 !important;
+        right: 0 !important;
+        height: 3px !important;
+        background: linear-gradient(90deg, transparent, rgba(255,255,255,0.3), transparent) !important;
+    }
+    
+    .flow-card.inflow {
+        background: linear-gradient(135deg, #065f46 0%, #047857 100%) !important;
+        border-color: rgba(34, 197, 94, 0.3) !important;
+        box-shadow: 0 4px 15px rgba(6, 95, 70, 0.3) !important;
+    }
+    
+    .flow-card.outflow {
+        background: linear-gradient(135deg, #991b1b 0%, #b91c1c 100%) !important;
+        border-color: rgba(239, 68, 68, 0.3) !important;
+        box-shadow: 0 4px 15px rgba(153, 27, 27, 0.3) !important;
+    }
+    
+    .flow-card .label {
+        color: rgba(255,255,255,0.8) !important;
+        font-size: 11px !important;
+        margin-bottom: 8px !important;
+        font-weight: 500 !important;
+        text-transform: uppercase !important;
+        letter-spacing: 0.5px !important;
+    }
+    
+    .flow-card .value {
+        color: #ffffff !important;
+        font-size: 18px !important;
+        font-weight: 700 !important;
+        font-family: 'SF Mono', 'Monaco', monospace !important;
+    }
+    
+    .flow-card .value.positive {
+        color: #4ade80 !important;
+    }
+    
+    .flow-card .value.negative {
+        color: #f87171 !important;
+    }
+    
+    /* 资金流向趋势图 */
+    .trend-chart {
+        background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%) !important;
+        border-radius: 12px !important;
+        padding: 15px !important;
+        margin-bottom: 15px !important;
+        border: 1px solid rgba(59, 130, 246, 0.2) !important;
+        box-shadow: 0 4px 20px rgba(0,0,0,0.3) !important;
+    }
+    
+    .trend-chart h4 {
+        color: #60a5fa !important;
+        font-size: 14px !important;
+        font-weight: 600 !important;
+        margin-bottom: 12px !important;
+        display: flex !important;
+        align-items: center !important;
+        gap: 8px !important;
+    }
+    
+    .trend-chart h4::before {
+        content: '📈' !important;
+        font-size: 16px !important;
+    }
+    
+    /* 行业资金流向 */
+    .industry-flow {
+        background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%) !important;
+        border-radius: 12px !important;
+        padding: 15px !important;
+        border: 1px solid rgba(139, 92, 246, 0.2) !important;
+        box-shadow: 0 4px 20px rgba(0,0,0,0.3) !important;
+    }
+    
+    .industry-flow h4 {
+        color: #a78bfa !important;
+        font-size: 14px !important;
+        font-weight: 600 !important;
+        margin-bottom: 12px !important;
+        display: flex !important;
+        align-items: center !important;
+        gap: 8px !important;
+    }
+    
+    .industry-flow h4::before {
+        content: '🏭' !important;
+        font-size: 16px !important;
+    }
+    
+    .industry-item {
+        display: flex !important;
+        justify-content: space-between !important;
+        align-items: center !important;
+        padding: 12px !important;
+        background: rgba(139, 92, 246, 0.1) !important;
+        border-radius: 8px !important;
+        margin-bottom: 8px !important;
+        border: 1px solid rgba(139, 92, 246, 0.2) !important;
+    }
+    
+    .industry-name {
+        color: #e6edf3 !important;
+        font-size: 13px !important;
+        font-weight: 500 !important;
+    }
+    
+    .industry-value {
+        font-size: 14px !important;
+        font-weight: 600 !important;
+        font-family: 'SF Mono', 'Monaco', monospace !important;
+    }
+    
+    .industry-value.positive {
+        color: #4ade80 !important;
+    }
+    
+    .industry-value.negative {
+        color: #f87171 !important;
+    }
+}
+
+/* ========== 市值分析页面 ========== */
+@media (max-width: 768px) {
+    /* 估值概览 */
+    .valuation-overview {
+        display: grid !important;
+        grid-template-columns: repeat(2, 1fr) !important;
+        gap: 10px !important;
+        margin-bottom: 15px !important;
+    }
+    
+    .valuation-card {
+        background: linear-gradient(135deg, #581c87 0%, #6b21a8 100%) !important;
+        border-radius: 12px !important;
+        padding: 15px !important;
+        text-align: center !important;
+        border: 1px solid rgba(139, 92, 246, 0.3) !important;
+        box-shadow: 0 4px 15px rgba(88, 28, 135, 0.3) !important;
+        position: relative !important;
+        overflow: hidden !important;
+    }
+    
+    .valuation-card::before {
+        content: '' !important;
+        position: absolute !important;
+        top: 0 !important;
+        left: 0 !important;
+        right: 0 !important;
+        height: 3px !important;
+        background: linear-gradient(90deg, transparent, rgba(255,255,255,0.3), transparent) !important;
+    }
+    
+    .valuation-card .label {
+        color: rgba(255,255,255,0.8) !important;
+        font-size: 11px !important;
+        margin-bottom: 8px !important;
+        font-weight: 500 !important;
+        text-transform: uppercase !important;
+        letter-spacing: 0.5px !important;
+    }
+    
+    .valuation-card .value {
+        color: #ffffff !important;
+        font-size: 18px !important;
+        font-weight: 700 !important;
+        font-family: 'SF Mono', 'Monaco', monospace !important;
+    }
+    
+    .valuation-card .change {
+        font-size: 12px !important;
+        margin-top: 5px !important;
+        font-weight: 600 !important;
+    }
+    
+    .valuation-card .change.positive {
+        color: #4ade80 !important;
+    }
+    
+    .valuation-card .change.negative {
+        color: #f87171 !important;
+    }
+    
+    /* 估值指标网格 */
+    .valuation-grid {
+        display: grid !important;
+        grid-template-columns: repeat(2, 1fr) !important;
+        gap: 10px !important;
+    }
+    
+    .valuation-item {
+        background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%) !important;
+        border-radius: 10px !important;
+        padding: 15px !important;
+        text-align: center !important;
+        border: 1px solid rgba(139, 92, 246, 0.2) !important;
+        box-shadow: 0 4px 15px rgba(0,0,0,0.2) !important;
+    }
+    
+    .valuation-item .label {
+        color: rgba(255,255,255,0.7) !important;
+        font-size: 11px !important;
+        margin-bottom: 8px !important;
+        font-weight: 500 !important;
+    }
+    
+    .valuation-item .value {
+        color: #a78bfa !important;
+        font-size: 16px !important;
+        font-weight: 600 !important;
+        font-family: 'SF Mono', 'Monaco', monospace !important;
+    }
+    
+    /* 估值分析图表 */
+    .valuation-chart {
+        background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%) !important;
+        border-radius: 12px !important;
+        padding: 15px !important;
+        margin-bottom: 15px !important;
+        border: 1px solid rgba(139, 92, 246, 0.2) !important;
+        box-shadow: 0 4px 20px rgba(0,0,0,0.3) !important;
+    }
+    
+    .valuation-chart h4 {
+        color: #a78bfa !important;
+        font-size: 14px !important;
+        font-weight: 600 !important;
+        margin-bottom: 12px !important;
+        display: flex !important;
+        align-items: center !important;
+        gap: 8px !important;
+    }
+    
+    .valuation-chart h4::before {
+        content: '💹' !important;
+        font-size: 16px !important;
+    }
+}
+
+/* ========== 个股分析页面 ========== */
+@media (max-width: 768px) {
+    /* 预测表单 */
+    .stock-input {
+        background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%) !important;
+        border-radius: 12px !important;
+        padding: 20px 15px !important;
+        margin-bottom: 20px !important;
+        box-shadow: 0 4px 20px rgba(0,0,0,0.3) !important;
+        border: 1px solid rgba(34, 197, 94, 0.2) !important;
+    }
+    
+    .stock-input h3 {
+        color: #4ade80 !important;
+        font-size: 16px !important;
+        font-weight: 600 !important;
+        margin-bottom: 15px !important;
+        display: flex !important;
+        align-items: center !important;
+        gap: 8px !important;
+    }
+    
+    .stock-input h3::before {
+        content: '🎯' !important;
+        font-size: 18px !important;
+    }
+    
+    /* 输入框组 */
+    .input-group {
+        flex-direction: column !important;
+        gap: 10px !important;
+    }
+    
+    .input-group input {
+        background: rgba(34, 197, 94, 0.1) !important;
+        border: 1px solid rgba(34, 197, 94, 0.3) !important;
+        border-radius: 8px !important;
+        padding: 12px !important;
+        color: #ffffff !important;
+        font-size: 14px !important;
+    }
+    
+    .input-group input::placeholder {
+        color: rgba(255,255,255,0.5) !important;
+    }
+    
+    .input-group button {
+        background: linear-gradient(135deg, #059669 0%, #047857 100%) !important;
+        border-radius: 8px !important;
+        padding: 12px !important;
+        font-weight: 600 !important;
+        box-shadow: 0 4px 15px rgba(5, 150, 105, 0.3) !important;
+    }
+    
+    /* 预测结果 */
+    .prediction-result {
+        background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%) !important;
+        border-radius: 12px !important;
+        padding: 20px 15px !important;
+        margin-bottom: 20px !important;
+        box-shadow: 0 4px 20px rgba(0,0,0,0.3) !important;
+        border: 1px solid rgba(34, 197, 94, 0.2) !important;
+    }
+    
+    .prediction-result h3 {
+        color: #4ade80 !important;
+        font-size: 16px !important;
+        font-weight: 600 !important;
+        margin-bottom: 15px !important;
+        display: flex !important;
+        align-items: center !important;
+        gap: 8px !important;
+    }
+    
+    .prediction-result h3::before {
+        content: '📊' !important;
+        font-size: 18px !important;
+    }
+    
+    /* 预测卡片 */
+    .prediction-cards {
+        display: grid !important;
+        grid-template-columns: repeat(2, 1fr) !important;
+        gap: 10px !important;
+        margin-bottom: 15px !important;
+    }
+    
+    .prediction-card {
+        background: linear-gradient(135deg, #065f46 0%, #047857 100%) !important;
+        border-radius: 12px !important;
+        padding: 15px !important;
+        text-align: center !important;
+        border: 1px solid rgba(34, 197, 94, 0.3) !important;
+        box-shadow: 0 4px 15px rgba(6, 95, 70, 0.3) !important;
+        position: relative !important;
+        overflow: hidden !important;
+    }
+    
+    .prediction-card::before {
+        content: '' !important;
+        position: absolute !important;
+        top: 0 !important;
+        left: 0 !important;
+        right: 0 !important;
+        height: 3px !important;
+        background: linear-gradient(90deg, transparent, rgba(255,255,255,0.3), transparent) !important;
+    }
+    
+    .prediction-card .label {
+        color: rgba(255,255,255,0.8) !important;
+        font-size: 11px !important;
+        margin-bottom: 8px !important;
+        font-weight: 500 !important;
+        text-transform: uppercase !important;
+        letter-spacing: 0.5px !important;
+    }
+    
+    .prediction-card .value {
+        color: #ffffff !important;
+        font-size: 18px !important;
+        font-weight: 700 !important;
+        font-family: 'SF Mono', 'Monaco', monospace !important;
+    }
+    
+    .prediction-card .trend {
+        font-size: 12px !important;
+        margin-top: 5px !important;
+        font-weight: 600 !important;
+    }
+    
+    .prediction-card .trend.up {
+        color: #4ade80 !important;
+    }
+    
+    .prediction-card .trend.down {
+        color: #f87171 !important;
+    }
+    
+    /* 预测表格 */
+    .prediction-table {
+        width: 100% !important;
+        border-collapse: collapse !important;
+        margin-bottom: 15px !important;
+        background: rgba(34, 197, 94, 0.05) !important;
+        border-radius: 8px !important;
+        overflow: hidden !important;
+    }
+    
+    .prediction-table th {
+        background: rgba(34, 197, 94, 0.2) !important;
+        color: #4ade80 !important;
+        padding: 10px 8px !important;
+        text-align: left !important;
+        font-size: 11px !important;
+        font-weight: 600 !important;
+        text-transform: uppercase !important;
+        letter-spacing: 0.5px !important;
+    }
+    
+    .prediction-table td {
+        padding: 10px 8px !important;
+        border-bottom: 1px solid rgba(34, 197, 94, 0.1) !important;
+        font-size: 12px !important;
+        color: #e6edf3 !important;
+    }
+    
+    .prediction-table tr:last-child td {
+        border-bottom: none !important;
+    }
+    
+    /* 专业研报 */
+    .prediction-reason {
+        background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%) !important;
+        border-radius: 12px !important;
+        padding: 20px 15px !important;
+        border: 1px solid rgba(59, 130, 246, 0.2) !important;
+        box-shadow: 0 4px 20px rgba(0,0,0,0.3) !important;
+    }
+    
+    .prediction-reason h4 {
+        color: #60a5fa !important;
+        font-size: 14px !important;
+        font-weight: 600 !important;
+        margin-bottom: 15px !important;
+        display: flex !important;
+        align-items: center !important;
+        gap: 8px !important;
+    }
+    
+    .prediction-reason h4::before {
+        content: '📄' !important;
+        font-size: 16px !important;
+    }
+    
+    .report-section {
+        margin-bottom: 15px !important;
+        padding: 12px !important;
+        background: rgba(59, 130, 246, 0.05) !important;
+        border-radius: 8px !important;
+        border-left: 3px solid #3b82f6 !important;
+    }
+    
+    .report-section h5 {
+        color: #60a5fa !important;
+        font-size: 13px !important;
+        font-weight: 600 !important;
+        margin-bottom: 8px !important;
+    }
+    
+    .report-section p {
+        color: #cbd5e1 !important;
+        font-size: 12px !important;
+        line-height: 1.6 !important;
+    }
+    
+    /* 图表容器 */
+    .chart-container {
+        background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%) !important;
+        border-radius: 12px !important;
+        padding: 15px !important;
+        margin-bottom: 15px !important;
+        border: 1px solid rgba(59, 130, 246, 0.2) !important;
+        box-shadow: 0 4px 20px rgba(0,0,0,0.3) !important;
+    }
+    
+    .chart-title {
+        color: #60a5fa !important;
+        font-size: 14px !important;
+        font-weight: 600 !important;
+        margin-bottom: 12px !important;
+        display: flex !important;
+        align-items: center !important;
+        gap: 8px !important;
+    }
+    
+    .chart-title::before {
+        content: '📈' !important;
+        font-size: 16px !important;
+    }
+}
+
+/* ========== 通用优化 ========== */
+@media (max-width: 768px) {
+    /* 页面标题优化 */
+    .page-header {
+        padding-top: 70px !important;
+        margin-bottom: 20px !important;
+        padding-bottom: 15px !important;
+        border-bottom: 1px solid rgba(59, 130, 246, 0.2) !important;
+    }
+    
+    .page-header h2 {
+        font-size: 18px !important;
+        font-weight: 600 !important;
+        color: #e6edf3 !important;
+        margin-bottom: 8px !important;
+    }
+    
+    /* 区块标题 */
+    .section-title {
+        color: #60a5fa !important;
+        font-size: 16px !important;
+        font-weight: 600 !important;
+        margin-bottom: 15px !important;
+        display: flex !important;
+        align-items: center !important;
+        gap: 8px !important;
+    }
+    
+    /* 加载状态 */
+    .loading {
+        text-align: center !important;
+        padding: 40px 20px !important;
+        color: #60a5fa !important;
+        font-size: 14px !important;
+    }
+    
+    /* 空状态 */
+    .empty-state {
+        text-align: center !important;
+        padding: 40px 20px !important;
+        color: rgba(255,255,255,0.5) !important;
+        font-size: 14px !important;
+    }
+    
+    /* 错误状态 */
+    .error-state {
+        text-align: center !important;
+        padding: 40px 20px !important;
+        color: #f87171 !important;
+        font-size: 14px !important;
+    }
+}
+
+/* ========== 超小屏幕优化 ========== */
+@media (max-width: 480px) {
+    /* 资金流向卡片 */
+    .flow-cards,
+    .valuation-overview,
+    .prediction-cards {
+        grid-template-columns: 1fr !important;
+    }
+    
+    .flow-card .value,
+    .valuation-card .value,
+    .prediction-card .value {
+        font-size: 20px !important;
+    }
+    
+    /* 估值指标 */
+    .valuation-grid {
+        grid-template-columns: 1fr !important;
+    }
+    
+    /* 表格字体 */
+    .prediction-table th,
+    .prediction-table td {
+        font-size: 10px !important;
+        padding: 8px 6px !important;
+    }
+}
