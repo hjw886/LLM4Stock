@@ -11,6 +11,7 @@ dist/
 .pytest_cache/
 .coverage
 htmlcov/
+*.pyc
 
 # Virtual environments
 .venv/
@@ -71,5 +72,28 @@ model/*.pt
 model/*.onnx
 model/*.bin
 
-# The current launcher depends on this committed runtime artifact
-!app_runtime.pyc
+# Backend Python cache
+backend/__pycache__/
+backend/routes/__pycache__/
+backend/services/__pycache__/
+backend/models/__pycache__/
+backend/utils/__pycache__/
+
+# Frontend dependencies and build
+frontend/node_modules/
+frontend/dist/
+frontend/.DS_Store
+
+# Claude Code
+.claude/
+
+# Playwright
+.playwright-mcp/
+
+# Reference files (原HTML模板代码，移动到ref目录)
+ref/
+
+# 其他临时文件
+experiments/*.py
+tests/data_sources/
+!tests/data_sources/.gitkeep
